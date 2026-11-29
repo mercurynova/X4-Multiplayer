@@ -36,11 +36,12 @@ TEST_CASE("samples inserted out of order are sorted; too old for a full ring are
   CHECK(in.sample_count() == 3);
   in.push(mk(1050, 5), 0);  // duplicate time replaces
   CHECK(in.sample_count() == 3);
-  for (int i = 0; i < 10; ++i) in.push(mk(2000 + i * 50, 100.0 + i), 0);
+  const int extra = static_cast<int>(Interpolator::kRing) + 2;
+  for (int i = 0; i < extra; ++i) in.push(mk(2000 + i * 50, 100.0 + i), 0);
   CHECK(in.sample_count() == Interpolator::kRing);
   in.push(mk(500, 0), 0);  // older than everything in a full ring
   CHECK(in.sample_count() == Interpolator::kRing);
-  CHECK(in.newest_sample_us() == 2450 * kMs);
+  CHECK(in.newest_sample_us() == (2000 + (extra - 1) * 50) * kMs);
 }
 
 TEST_CASE("interpolates between samples (hermite on a straight line is linear)", "[ghost][interp]") {
