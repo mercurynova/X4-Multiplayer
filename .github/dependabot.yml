@@ -29,6 +29,9 @@ updates:
       # SQLitePCLRaw moves with Microsoft.Data.Sqlite (3.x came in with its 11.0.0): same decision.
       - dependency-name: "SQLitePCLRaw.*"
         update-types: ["version-update:semver-major"]
+      # Serilog.AspNetCore follows the ASP.NET Core major (11.0.0 pulls the Microsoft.Extensions 11 set: NU1004 in PR #74): same decision.
+      - dependency-name: "Serilog.AspNetCore"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: "/server/web"
@@ -41,6 +44,10 @@ updates:
     ignore:
       # Deferred major (docs/backlog.md D1): remove this entry when the TypeScript 7 upgrade is picked up.
       - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Deferred major (docs/backlog.md D3): the SignalR browser client moves with the ASP.NET Core 11 server (PR #72); remove this
+      # entry with the other D3 entries when the net11.0 move is picked up.
+      - dependency-name: "@microsoft/signalr"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
