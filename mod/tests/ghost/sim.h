@@ -106,6 +106,10 @@ struct NetModel {
   double jitter_ms = 0.0;   // uniform extra delay in [0, jitter_ms]
   double burst_loss_at_s = -1;   // all samples in [at, at+burst_len) are lost
   double burst_len_s = 0.0;
+  // Sender stamps AHEAD of the receiver clock (the server's PlayerSampleClock can stamp up to ~0.25 s ahead): a sample arrives lead_ms before its
+  // own stamp. lead_ms is constant; if lead_ramp_ms_per_s > 0 the lead instead ramps up from 0 at that rate and snaps back to 0 at lead_ms.
+  double lead_ms = 0.0;
+  double lead_ramp_ms_per_s = 0.0;
   std::uint32_t seed = 1;
 };
 
@@ -139,6 +143,10 @@ struct SimResult {
   std::int64_t delay_min_us = 0, delay_max_us = 0, delay_end_us = 0;
   std::size_t lost = 0, sent = 0;
   std::uint64_t hidden_frames = 0;
+  std::uint64_t early_frames = 0;    // rendered frames in PoseState::Early after the warm-up (render time before the oldest sample)
+  // Against the analytic track at the RENDER time (now - delay): what the viewer should see. An Early frame shows an old pose, so unlike
+  // the represented-time error above this one sees it.
+  double true_render_p50 = 0, true_render_p95 = 0, true_render_max = 0;
 };
 
 struct SimOptions {
@@ -191,7 +199,8 @@ inline SimResult run_track(const Track& track, const NetModel& net, const SimOpt
     Msg m;
     m.len = *wire::write_replication_entry(wire::MutableByteSpan(m.bytes.data(), m.bytes.size()), e);
     m.server_time_us = tick_us;
-    m.arrival_us = static_cast<std::int64_t>(tick_us) + static_cast<std::int64_t>((net.base_ms + r_jit * net.jitter_ms) * 1000.0);
+    const double lead_ms = net.lead_ramp_ms_per_s > 0 ? std::fmod(net.lead_ramp_ms_per_s * t, net.lead_ms) : net.lead_ms;
+    m.arrival_us = static_cast<std::int64_t>(tick_us) + static_cast<std::int64_t>((net.base_ms + r_jit * net.jitter_ms - lead_ms) * 1000.0);
     msgs.push_back(m);
   }
   std::stable_sort(msgs.begin(), msgs.end(), [](const Msg& a, const Msg& b) { return a.arrival_us < b.arrival_us; });
@@ -205,7 +214,7 @@ inline SimResult run_track(const Track& track, const NetModel& net, const SimOpt
   bool warmed = false;
   res.delay_min_us = INT64_MAX;
   Interpolator* in = set.find(net_id);
-  std::vector<double> e_all, e_steady, e_fast;
+  std::vector<double> e_all, e_steady, e_fast, e_render;
   std::int64_t next_report = warm_us;
   auto fold = [&](const SyncReport& r) {
     SyncReport& a = res.report;
@@ -228,6 +237,7 @@ inline SimResult run_track(const Track& track, const NetModel& net, const SimOpt
     a.snaps += r.snaps;
     a.extrapolated_frames += r.extrapolated_frames;
     a.held_frames += r.held_frames;
+    a.early_frames += r.early_frames;
   };
   for (std::int64_t now = static_cast<std::int64_t>(opt.base_us); now < end_us; now += frame_us) {
     while (next_msg < msgs.size() && msgs[next_msg].arrival_us <= now) {
@@ -246,9 +256,12 @@ inline SimResult run_track(const Track& track, const NetModel& net, const SimOpt
       }
       if (pose.snapped) ++res.jumps_snapped;
       if (pose.hidden) ++res.hidden_frames;
+      if (pose.state == PoseState::Early) ++res.early_frames;
       res.delay_min_us = std::min(res.delay_min_us, in->delay_us());
       res.delay_max_us = std::max(res.delay_max_us, in->delay_us());
       if (!pose.hidden && !pose.snapped) {
+        const TrackPoint tr = track(static_cast<double>(pose.render_t_us - static_cast<std::int64_t>(opt.base_us)) / 1e6);
+        if (tr.sector == pose.sector) e_render.push_back(distance(pose.pos, tr.pos));
         const TrackPoint tp = track(static_cast<double>(pose.represented_t_us - static_cast<std::int64_t>(opt.base_us)) / 1e6);
         if (tp.sector == pose.sector) {
           const double err = distance(pose.pos, tp.pos);
@@ -268,6 +281,9 @@ inline SimResult run_track(const Track& track, const NetModel& net, const SimOpt
   res.true_steady_max = pct(e_steady, 1.0);
   res.true_fast_p95 = pct(e_fast, 0.95);
   res.true_fast_max = pct(e_fast, 1.0);
+  res.true_render_p50 = pct(e_render, 0.5);
+  res.true_render_p95 = pct(e_render, 0.95);
+  res.true_render_max = pct(e_render, 1.0);
   return res;
 }
 

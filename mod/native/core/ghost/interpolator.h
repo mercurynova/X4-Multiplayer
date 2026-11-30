@@ -2,7 +2,7 @@
 // core/ghost: per-entity snapshot interpolator (M3-02; docs/m3-plan.md 4.6, 4.7). Used by client ghosts and by the authority's
 // avatars. Pure C++, no game calls, NO allocation after construction (fixed arrays).
 //
-//   push(sample, arrival)   a sample from the wire (server time). Sorted ring of 8; out-of-order is fine, older than the ring is dropped.
+//   push(sample, arrival)   a sample from the wire (server time). Sorted ring of kRing = 32 (~1.6 s at 20 Hz); out-of-order is fine, older than the ring is dropped.
 //   apply_state(...)        flags/status change without a new pose (Replication entry without POS): updates the governing sample.
 //   render(now)             advances the adaptive delay, evaluates the pose at now - delay and returns it, updates the statistics.
 //
@@ -84,7 +84,7 @@ class DelayController {
 
 enum class PoseState : std::uint8_t {
   Empty,           // no sample yet: nothing to show
-  Early,           // render time precedes the oldest sample: shown at that sample
+  Early,           // render time precedes the oldest sample: shown at that sample (counted as early= in the [sync] line; should stay 0)
   Interpolating,   // between two samples (or holding in front of a discontinuity)
   Extrapolating,   // past the newest sample, within the cap
   Held,            // past the cap: parked at the last extrapolated pose
@@ -108,7 +108,11 @@ struct RenderPose {
 
 class Interpolator {
  public:
-  static constexpr std::size_t kRing = 8;
+  // The ring must reach back delay + the sender's lead: the render time is now - delay (up to 250 ms) while the newest sample's stamp can be ahead of
+  // the receiver clock (the server's PlayerSampleClock stamps up to MaxAhead 0.5 s + MaxOvershoot 0.1 s ahead). With 8 slots (350 ms at 20 Hz) a lead of
+  // ~120 ms or more put the render time before the oldest sample: PoseState::Early, a static pose in 50 ms steps (~30 m error at 265 m/s). 32 slots
+  // cover 250 ms + 600 ms + margin at 20 Hz.
+  static constexpr std::size_t kRing = 32;
 
   explicit Interpolator(const InterpolatorConfig& cfg = {}) noexcept : cfg_(cfg), delay_(cfg) {}
 

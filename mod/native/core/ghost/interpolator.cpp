@@ -281,7 +281,7 @@ RenderPose Interpolator::render(std::int64_t now_us) noexcept {
 
   if (!hidden) {
     stats_.on_render(now_us, t, r.represented_t_us, r.sector, out.pos, r.speed);
-    stats_.count_frame(snap && have_prev_, r.state == PoseState::Extrapolating, r.state == PoseState::Held);
+    stats_.count_frame(snap && have_prev_, r.state == PoseState::Extrapolating, r.state == PoseState::Held, r.state == PoseState::Early);
   }
   prev_ = r;
   prev_render_t_us_ = t;

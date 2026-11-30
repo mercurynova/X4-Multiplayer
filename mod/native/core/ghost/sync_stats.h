@@ -66,6 +66,7 @@ struct SyncReport {
   double lat_p50_ms = 0, lat_p95_ms = 0, lat_max_ms = 0;   // Q3: p95 <= 200 ms on a LAN
   double speed_max = 0;
   std::uint64_t frames = 0, snaps = 0, extrapolated_frames = 0, held_frames = 0;
+  std::uint64_t early_frames = 0;                          // render time before the oldest sample (the ring too short): the pose is a static old one
 };
 
 class SyncStats {
@@ -81,7 +82,7 @@ class SyncStats {
   // One rendered pose (displayed position) at server time render_t_us, representing `represented_t_us`.
   void on_render(std::int64_t now_us, std::int64_t render_t_us, std::int64_t represented_t_us, std::uint16_t sector,
                  Vec3 displayed_pos, double speed_mps) noexcept;
-  void count_frame(bool snapped, bool extrapolating, bool held) noexcept;
+  void count_frame(bool snapped, bool extrapolating, bool held, bool early = false) noexcept;
 
   // Snapshot of the current window. reset=true starts a fresh window (call every 5 s for the [sync] line).
   [[nodiscard]] SyncReport report(bool reset = false) noexcept;
@@ -109,10 +110,10 @@ class SyncStats {
 
   PercentileWindow<kWindow> err_all_, err_steady_, err_fast_, lat_;
   double speed_max_ = 0;
-  std::uint64_t frames_ = 0, snaps_ = 0, extrap_ = 0, held_ = 0;
+  std::uint64_t frames_ = 0, snaps_ = 0, extrap_ = 0, held_ = 0, early_ = 0;
 };
 
-// "[sync] net=<id> frames=.. err_p50/p95/max=.. steady_p95=.. fast_p95=.. lat_p95=..ms speed_max=.." (reporting path, allocates).
+// "[sync] net=<id> frames=.. err_p50/p95/max=.. steady_p95=.. fast_p95=.. lat_p95=..ms speed_max=.. snaps=.. extrap=.. held=.. early=.." (reporting path, allocates; new fields are appended at the end).
 [[nodiscard]] std::string format_sync_line(std::uint32_t net_id, const SyncReport& r);
 
 }  // namespace x4mp::ghost

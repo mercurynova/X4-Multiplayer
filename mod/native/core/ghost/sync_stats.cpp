@@ -79,11 +79,12 @@ void SyncStats::resolve() noexcept {
   }
 }
 
-void SyncStats::count_frame(bool snapped, bool extrapolating, bool held) noexcept {
+void SyncStats::count_frame(bool snapped, bool extrapolating, bool held, bool early) noexcept {
   ++frames_;
   if (snapped) ++snaps_;
   if (extrapolating) ++extrap_;
   if (held) ++held_;
+  if (early) ++early_;
 }
 
 SyncReport SyncStats::report(bool reset) noexcept {
@@ -107,25 +108,26 @@ SyncReport SyncStats::report(bool reset) noexcept {
   r.snaps = snaps_;
   r.extrapolated_frames = extrap_;
   r.held_frames = held_;
+  r.early_frames = early_;
   if (reset) {
     err_all_.clear();
     err_steady_.clear();
     err_fast_.clear();
     lat_.clear();
     speed_max_ = 0;
-    frames_ = snaps_ = extrap_ = held_ = 0;
+    frames_ = snaps_ = extrap_ = held_ = early_ = 0;
   }
   return r;
 }
 
 std::string format_sync_line(std::uint32_t net_id, const SyncReport& r) {
-  char buf[320];
+  char buf[352];
   std::snprintf(buf, sizeof buf,
                 "[sync] net=%u frames=%llu err_p50/p95/max=%.2f/%.2f/%.2f m steady_p95=%.2f fast_p95=%.2f lat_p95=%.0f ms "
-                "speed_max=%.0f snaps=%llu extrap=%llu held=%llu",
+                "speed_max=%.0f snaps=%llu extrap=%llu held=%llu early=%llu",
                 net_id, static_cast<unsigned long long>(r.frames), r.err_p50, r.err_p95, r.err_max, r.err_steady_p95,
                 r.err_fast_p95, r.lat_p95_ms, r.speed_max, static_cast<unsigned long long>(r.snaps),
-                static_cast<unsigned long long>(r.extrapolated_frames), static_cast<unsigned long long>(r.held_frames));
+                static_cast<unsigned long long>(r.extrapolated_frames), static_cast<unsigned long long>(r.held_frames), static_cast<unsigned long long>(r.early_frames));
   return buf;
 }
 
