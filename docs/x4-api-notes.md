@@ -538,6 +538,14 @@ https://github.com/bvbohnen/x4-projects/tree/master/extensions/sn_mod_support_ap
 - For us: X4Native replaces the pipe DLL. A named pipe could still serve a *local* IPC
   fallback (e.g. a desktop launcher talking to the running game) but isn't needed.
 
+### 5.6 Other multiplayer mods studied 2026-12-04 (ideas only, ADR-055)
+`docs/research/mp-mods-comparison.md` summarises lith7ium, unofficially-online, neresco and x4online-apocca, and each
+notes file has a NEW/KNOWN table of engine facts. The ones most likely to bite us: the object id map fills at ~2.5M
+(`AutoIDMap::Insert(): ID map is full`); MD `set_object_velocity` takes sector-frame velocity while the getter is
+component-local; the `effectdistance` graphics setting changes the simulation; player money lives on the faction account;
+`package` is stripped from X4's LuaJIT (`require("package")` recovers it). Note that x4online-apocca's "X4Online" is not
+the eg3r project in 5.2 (no X4Native).
+
 ### 5.5 Others
 - Yxel69/x4p2pmultiplayer (MIT, 2 commits, P2P, minimal content):
   https://github.com/Yxel69/x4p2pmultiplayer. Nothing usable.
