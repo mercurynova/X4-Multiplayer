@@ -14,6 +14,9 @@ public sealed record LiveRunOptions
     public TimeSpan ReportInterval { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan PingTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>Client-side handshake timeout of every node (null: the client default, 10 s). A node whose handshake times out reconnects up to <c>HandshakeAttempts</c> times.</summary>
+    public TimeSpan? HandshakeTimeout { get; init; }
+
     /// <summary>Pause between starting consecutive nodes (keeps a swarm under the server's handshake rate limit).</summary>
     public TimeSpan ConnectStagger { get; init; } = TimeSpan.FromMilliseconds(60);
 
@@ -667,6 +670,29 @@ public static partial class LiveRunner
     public static byte[] DeriveKey(ulong seed, string name) =>
         SHA256.HashData(Encoding.UTF8.GetBytes($"fakenode-key:{seed.ToString(CultureInfo.InvariantCulture)}:{name}"));
 
+    /// <summary>Connect attempts a bot makes when the handshake times out (the first try included).</summary>
+    private const int HandshakeAttempts = 3;
+
+    /// <summary>
+    /// Connects like the real mod does: a client-side <c>HandshakeTimeout</c> is not final, the mod reconnects. A busy server (CI run 47414594818: a
+    /// loaded windows runner answered 2 of 5 bots only after the 10 s timeout, localhost rtt 1-2.6 s) must not fail a swarm over a stalled
+    /// handshake. Any other failure (refused, rejected, unreachable) is reported at once, so the tests that expect those stay exact.
+    /// </summary>
+    private static async Task<TcpNodeClient> ConnectWithRetryAsync(string name, CliOptions o, NodeClientOptions options, SynchronizedWriter lines, CancellationToken ct)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await TcpNodeClient.ConnectAsync(o.Host, o.Port, options, ct).ConfigureAwait(false);
+            }
+            catch (HandshakeRejectedException timeout) when (timeout.Code == DisconnectCode.HandshakeTimeout && attempt < HandshakeAttempts && !ct.IsCancellationRequested)
+            {
+                await lines.WriteAsync($"[{name}] handshake timed out (attempt {attempt} of {HandshakeAttempts}), reconnecting").ConfigureAwait(false);
+            }
+        }
+    }
+
     private static async Task RunNodeAsync(
         CliOptions o, NodePlan plan, int index, LiveNodeStats stats, bool print, LiveRunOptions run, SynchronizedWriter lines,
         Lazy<FakeGalaxy> galaxy, string saveRoot, CancellationToken ct, FrameInspector? inspector = null)
@@ -694,13 +720,14 @@ public static partial class LiveRunner
             RequestedRoles = plan.Role,
             ClientCaps = o.Udp ? (ulong)Capability.UdpRealtime : 0,
             StreamWrapper = impairment is null ? null : stream => new ImpairedStream(stream, impairment),
+            HandshakeTimeout = run.HandshakeTimeout ?? TimeSpan.FromSeconds(10),
             ReceiveBufferBytes = slowSpec is null ? 0 : 4096, // a small window: flow control stops the server's sender soon after the node stops reading
         };
 
         TcpNodeClient client;
         try
         {
-            client = await TcpNodeClient.ConnectAsync(o.Host, o.Port, options, ct).ConfigureAwait(false);
+            client = await ConnectWithRetryAsync(plan.Name, o, options, lines, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
