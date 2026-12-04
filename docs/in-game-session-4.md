@@ -16,7 +16,7 @@ Claude can't play X4, so you run these steps and send back the log zips plus you
 
 ## START HERE (sittings 1-3, 11 lines)
 
-1. Back up `Documents\Egosoft\X4\<id>\save\` on **every** PC (OneDrive paused; Steam Cloud syncs it). Slots 1-7 are never touched; your working copy is `save_004` (any name works: `-List` shows them). Same build 611726 and **same DLCs** on both PCs.
+1. Back up `Documents\Egosoft\X4\<id>\save\` on **every** PC (OneDrive paused; Steam Cloud syncs it). Slots 1-7 are never touched; your working copy is `save_004` (any name works: `-List` shows them). Same build **634655** (since 2026-12-04, backlog E20) and **same DLCs** on both PCs.
 2. Steam launch options on every PC: `-debug all -logfile x4mp_s4.log`; Steam auto-update for X4 off. In X4 bind **Toggle Chat Window** (Settings > Controls).
 3. Two PowerShell windows in the repo folder: window 1 = server / fake nodes (stays open), window 2 = helpers. Always `powershell -ExecutionPolicy Bypass -File <script>`; switches only (`-FreshDownload`, never `-X $false`).
 4. Window 2: `mod\build.ps1`, then `tools\session4\install.ps1` (if the sitting-0 kit is still installed: `install-spike.ps1 -Restore` first, or add `-RemoveTestExtensions`). X4 > Settings > Extensions: **Protected UI Mode OFF**, **x4native** and **X4 Multiplayer** on.
@@ -47,7 +47,7 @@ sitting. Everything that spawns, moves you or removes a ship runs on a **scratch
 ### 0.A START HERE (sitting 0 only)
 
 1. **Back up** `Documents\Egosoft\X4\<id>\save\` (copy the folder somewhere else). OneDrive paused. Steam Cloud syncs this folder and restores deleted files (session 3 A1); that is why the scratch slot is a *numbered slot you overwrite*, never a file you delete.
-2. Steam launch options: `-debug all -logfile x4mp_s4.log`. Steam auto-update for X4 **off**. Build 611726.
+2. Steam launch options: `-debug all -logfile x4mp_s4.log`. Steam auto-update for X4 **off**. Build 634655.
 3. In X4 Settings > Extensions: **Protected UI Mode OFF** (the spike's Lua is not loaded otherwise). Bind **Toggle Chat Window** (Settings > Controls) for step 0.13.
 4. PowerShell window in the repo folder. Always `powershell -ExecutionPolicy Bypass -File <script>` (switches only, no `-X $false`).
 5. Build the probe once: `powershell -ExecutionPolicy Bypass -File mod\build.ps1 -Spikes` (needs the build tools, see `docs\dev-setup.md`).
@@ -329,6 +329,31 @@ What changed: when the **authority** leaves on purpose with its game running, th
 8. **Held Esc leave when the session ends meanwhile (review 2026-10-28).** Alice: Esc > **Exit to main menu** while the checkpoint is being taken, and at once stop the session in the GUI (or kill the server). **Expected:** the mod log shows `planned leave: the session ended (...), releasing the held menu action` and the game goes to the main menu; Esc > Exit never does nothing. Also: a manual F5 save by Alice during the wait must not end the wait early (the leave is answered by its own checkpoint, server log `leave checkpoint answered`).
 
 Send: both mod logs and the server log of steps 1, 4 and 5, the clock time of each click, the seconds to disconnect, and whether the re-host loaded the leave checkpoint.
+
+---
+
+## 634655 smoke test (backlog E20: X4 hotfix build, self-built X4Native; two PCs: Alice = authority, Bob = client)
+
+What changed: X4 9.00 hotfix build 634655 replaced 611726 on both PCs. The mod now pins `900-634655` and ships an X4Native
+we built from the upstream 634655 commit (no official release yet). Nothing else in the mod changed, so this only checks
+that the new base loads and a normal session still works. About 20 minutes.
+
+1. **Both PCs:** `mod\build.ps1`, then `tools\session4\install.ps1` (Bob: a fresh `make-client-kit.ps1` zip from Alice).
+   This replaces the old X4Native in `extensions\x4native`. Settings > Extensions: Protected UI Mode OFF, x4native and
+   X4 Multiplayer on.
+2. **Start X4 on each PC.** If a **privacy-policy notice** shows in the start menu, click OK (Escape does not close it; it
+   comes once per profile). **Expected** in the mod log: the hello line says `game build pin 900-634655`, there is **no**
+   `REFUSING TO START`, and the selftest row `build.supported` reads `900-634655 pin 900-634655`. Anything else: stop and
+   send the log.
+3. **Session:** Alice `tools\session4\start-server-lan.ps1 -SaveName save_004` and hosts; Bob joins `<Alice>:47780`.
+   **Expected:** Bob loads the save, both see each other's `[MP]` ghost, each other's ship moves smoothly in flight and on
+   the map for 2-3 minutes, chat works both ways.
+4. **Save path:** Alice presses **Disconnect** (planned leave, waits for the checkpoint) and re-hosts. **Expected:** the
+   checkpoint is stored (`checkpoint stored` in the server window) and Bob's avatar is back without Bob reconnecting.
+5. **Quit X4 on both PCs, then** `tools\session4\collect-logs.ps1 -Label e20` on each and `sync-report.ps1`.
+
+Send: both zips (they include the x4native logs), the server log, anything odd with the clock time. One extra note:
+whether the privacy notice appeared and on which PC.
 
 ---
 
