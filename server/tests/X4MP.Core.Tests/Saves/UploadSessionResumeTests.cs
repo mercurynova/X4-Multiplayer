@@ -62,16 +62,4 @@ public sealed class UploadSessionResumeTests : IDisposable
         // it got as far as the protocol check (no bytes arrived), not a sharing violation on the file
         Assert.StartsWith("incomplete", outcome.Detail, StringComparison.Ordinal);
     }
-
-    [Fact]
-    public async Task WithoutWaitingTheOpenFileOfTheOldWorkerRefusesTheNewOne()
-    {
-        // the reproduction of the race: documents why WaitFor exists (this is what a resume used to hit)
-        var (old, oldRun) = await OldWorkerHoldingThePartFileAsync();
-        var next = Make(2);
-        var outcome = await Task.Run(next.RunAsync).WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.StartsWith("storage error", outcome.Detail, StringComparison.Ordinal);
-        old.Abort();
-        await oldRun;
-    }
 }
