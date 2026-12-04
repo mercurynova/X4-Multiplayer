@@ -49,5 +49,5 @@ ever worth taking as code, ask that project's owner for a GPL-3.0 grant of that 
 ## 3. X4 build 634655 (2 Dec 2026 hotfix)
 
 unofficially-online documents it: 3 of ~82k functions changed, `configversion` 4 to 5, and a privacy-policy notice in the
-start menu that Escape does not close (OK clears `privacypolicychanged` in the user config). Our pin is 611726 and X4Native
-has no 634655 release yet, so the mod stays inert on a patched game. Tracked as backlog **E20**.
+start menu that Escape does not close (OK clears `privacypolicychanged` in the user config). X4MP moved its pin to
+634655 on 2026-12-04 with an X4Native built from the upstream 634655 commit (backlog E20; E21 swaps in the official release).

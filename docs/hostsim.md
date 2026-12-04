@@ -19,7 +19,7 @@ stash in host memory (survives shutdown, FreeLibrary and reload; `restart` clear
 `_ext_log_fn`; the mod's own file log lands in `<work>/extension/logs/x4mp.log`, an empty `x4mp.portable` is written
 there), `get_game_function` + a zeroed `X4GameFunctions` with fakes for `GetCurrentGameTime`, `GetSaveFolderPath`
 (`<work>/saves/`), `IsSaveListLoadingComplete`, `IsSaveValid`, `IsGamePaused`, `ReloadSaveList`, `GetGameVersion`
-(from `game_version`, default 9.00), `GetBuildVersionSuffix` (default `611726`), `GetPlayerID`, `AddPlayerMoney` and, since M3-04, the fake-universe exports (below). Every
+(from `game_version`, default 9.00), `GetBuildVersionSuffix` (default `634655`), `GetPlayerID`, `AddPlayerMoney` and, since M3-04, the fake-universe exports (below). Every
 other game function is NULL. Game functions called off the script thread, or a subscriber that throws, fail the run.
 "Main thread" = the thread that runs the script.
 

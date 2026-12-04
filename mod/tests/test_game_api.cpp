@@ -27,7 +27,7 @@ void fk_reload() { ++g_reloads; }
 bool g_paused = true;
 bool fk_paused() { return g_paused; }
 GameVersionPod fk_version() { return {9, 0}; }
-const char* fk_suffix() { return "611726"; }
+const char* fk_suffix() { return "634655"; }
 
 UniverseId g_occupied = 0, g_controlled = 0, g_player = 0, g_object = 0, g_container = 0;
 UniverseId fk_occupied() { return g_occupied; }
@@ -142,7 +142,7 @@ TEST_CASE("GameApi wraps every M2 export", "[game][api]") {
   REQUIRE(v);
   CHECK(v->major == 9);
   CHECK(v->minor == 0);
-  CHECK(api.build_version_suffix() == "611726");
+  CHECK(api.build_version_suffix() == "634655");
   CHECK(api.info().game_version == "9.00");
 }
 

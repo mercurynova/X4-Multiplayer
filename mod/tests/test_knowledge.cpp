@@ -27,7 +27,7 @@ std::int64_t kn_clock() noexcept { return g_clock_ns; }
 double kn_time() { return 100.0; }
 bool kn_paused() { return false; }
 game::GameVersionPod kn_version() { return {9, 0}; }
-const char* kn_suffix() { return "611726"; }
+const char* kn_suffix() { return "634655"; }
 
 struct KFixture {
   test::TempDir dir;

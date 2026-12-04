@@ -177,8 +177,8 @@ The **password is never persisted** in Lua.
 }
 ```
 
-> Corrected in M0-08: X4Native v9.0.0-611726's settings schema uses `id` + `name`, not
-> `key`. Check `mod/third_party/x4native/v9.0.0-611726/sdk` for the exact field set.
+> Corrected in M0-08: X4Native v9.0.0-634655's settings schema uses `id` + `name`, not
+> `key`. Check `mod/third_party/x4native/v9.0.0-634655/sdk` for the exact field set.
 
 The `settings` array is X4Native's injector for Settings > Extensions
 (`extensions/x4native/ui/x4n_settings_menu.lua`). Read the values with
@@ -189,8 +189,10 @@ X4Native release.
 ### 1.5 Vendoring X4Native
 
 - Upstream is `github.com/eg3r/X4Native`, MIT licensed. Releases are tagged per
-  game build: `v9.0.0-611726` matches X4 9.00 build 611726, which is the
-  verified retail build.
+  game build: `v9.0.0-634655` matches X4 9.00 build 634655, which is the
+  verified retail build. (Moved from 611726 on 2026-12-04. Upstream had no 634655 release
+  yet, so the vendored copy is built by us from upstream commit `6819c485a2`; see its
+  `PROVENANCE.md`. Swap in the official release when it ships, backlog E21.)
 - In the repo, keep it at `mod/third_party/x4native/<tag>/` with the release
   zip contents (runtime folder plus `sdk/`). A small `VERSION` file records the
   tag and SHA-256 of each binary. **Commit the SDK headers**, because we compile
@@ -200,7 +202,7 @@ X4Native release.
   `native/version_db/`**. CI fails if `version_db/internal_functions.json` is
   missing or has no entry for every supported game build.
 - **Pinned build, fail loudly.** Each mod release declares
-  `supported_builds = ["900-611726"]` (game build plus X4Native tag). At init,
+  `supported_builds = ["900-634655"]` (game build plus X4Native tag). At init,
   `x4n::game_version()` and the build suffix are compared against that list. On a
   mismatch the mod logs an ERROR, the HUD and Join dialog show "Unsupported X4
   build x.y (supported: …)", and connecting is refused. There is no user override
@@ -1688,7 +1690,7 @@ nodes) are done.
 
 ### M2: Mod loads, connects, join dialog, heartbeat
 
-1. Vendor X4Native at tag `v9.0.0-611726`, set up the CMake skeleton, and get
+1. Vendor X4Native at tag `v9.0.0-634655`, set up the CMake skeleton, and get
    `x4mp.dll` loading with a "hello" log line. **AC:** the `x4native.log` shows
    x4mp loaded. `version_db` resolves 22 or more internal functions.
 2. `core/log` (async, rate-limited) and `core/config` (file merge, no env).

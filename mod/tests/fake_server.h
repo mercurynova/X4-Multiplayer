@@ -69,7 +69,7 @@ inline std::vector<std::uint8_t> server_hello(const std::vector<std::uint8_t>& n
   const auto nonce_v = fbb.CreateVector(nonce);
   const auto name = fbb.CreateString("fake-server");
   const auto ver = fbb.CreateString("0.0.0-test");
-  const auto build = fbb.CreateString("900-611726");
+  const auto build = fbb.CreateString("900-634655");
   X4MP::Proto::ServerHelloBuilder b(fbb);
   b.add_protocol_major(0);
   b.add_protocol_minor(1);

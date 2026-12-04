@@ -121,14 +121,14 @@ public class ClientInteropTests
         await using var net = await CreateNetAsync(kind, Fast(), withGateway: true);
         var ex = await RejectedAsync(net, new NodeClientOptions { PlayerName = "Alice", GameBuild = "800-1" });
         Assert.Equal(DisconnectCode.GameVersionMismatch, ex.Code);
-        Assert.Equal("900-611726", ex.Expected);
+        Assert.Equal("900-634655", ex.Expected);
     }
 
     [Theory]
     [MemberData(nameof(Kinds))]
     public async Task ModAndGameBuildMustMatchTheAuthority(string kind)
     {
-        var options = Fast() with { SupportedGameBuilds = ["900-611726", "900-1"] };
+        var options = Fast() with { SupportedGameBuilds = ["900-634655", "900-1"] };
         await using var net = await CreateNetAsync(kind, options, withGateway: true, handler: AuthorityHandler);
         await using var authority = await JoinAsync(net, new NodeClientOptions { PlayerName = "Boss", RequestedRoles = Role.Authority, ModBuild = "build-a" });
         await WaitUntilAsync(() => net.State!.Authority is not null);
@@ -143,7 +143,7 @@ public class ClientInteropTests
 
         var game = await RejectedAsync(net, new NodeClientOptions { PlayerName = "Alice", ModBuild = "build-a", GameBuild = "900-1" });
         Assert.Equal(DisconnectCode.GameVersionMismatch, game.Code);
-        Assert.Equal("900-611726", game.Expected);
+        Assert.Equal("900-634655", game.Expected);
 
         await using var good = await JoinAsync(net, new NodeClientOptions { PlayerName = "Alice", ModBuild = "build-a" });
         Assert.Equal(Role.Client, good.Welcome.GrantedRoles);

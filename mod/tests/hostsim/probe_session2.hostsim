@@ -6,10 +6,10 @@
 # hostsim's GetSaveFolderPath is <work>/saves/, so the downloaded save lands there.
 
 # ---- Phase A: hooks=false (B4 run). Init, build line, connect, download, auto-load request ----
-set build_suffix 611726
+set build_suffix 634655
 init
 expect-log x4mp_probe init
-expect-log GetGameVersion=9.0 GetBuildVersionSuffix='611726'
+expect-log GetGameVersion=9.0 GetBuildVersionSuffix='634655'
 expect-log hooks disabled by config
 expect-no-log hooks installed
 frame 60Hz 600

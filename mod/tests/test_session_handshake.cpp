@@ -101,7 +101,7 @@ TEST_CASE("session: handshake sends ClientHello first with the C# HMAC proof, th
   CHECK(h->protocol_major() == 0);
   CHECK(h->protocol_minor() == 1);
   CHECK(h->player_name()->str() == "Tester");
-  CHECK(h->game_build()->str() == "900-611726");
+  CHECK(h->game_build()->str() == "900-634655");
   CHECK(h->platform()->str() == "win64");
   CHECK(h->client_caps() == 0x3);
   CHECK(static_cast<std::uint8_t>(h->requested_roles()) == 2);

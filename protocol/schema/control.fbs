@@ -18,8 +18,8 @@ table ServerHello {
   auth:AuthMethod;
   server_caps:ulong;             // Capability bits enabled on this server
   phase:SessionPhase;
-  required_game_build:string;    // authority's build ("900-611726"); empty if no authority yet
-  supported_game_builds:[string];// builds this server accepts (pinned: "900-611726"); client must also equal required_game_build
+  required_game_build:string;    // authority's build ("900-634655"); empty if no authority yet
+  supported_game_builds:[string];// builds this server accepts (pinned: "900-634655"); client must also equal required_game_build
   required_mod_version:string;   // empty = server does not pin
   extensions_hash:[ubyte];       // authority's extension-set hash; empty if no authority yet
   mod_policy_version:uint;       // current session mod-policy version (0 = none yet); lets a launcher-started node check its sync
@@ -34,7 +34,7 @@ table ClientHello {
   mod_version:string;            // semver of the x4mp extension
   mod_build:string;              // git hash of the native DLL
   game_version:string;           // "9.00"
-  game_build:string;             // "900-611726"
+  game_build:string;             // "900-634655"
   x4native_version:string;
   platform:string;               // "win64" | "linux64"
   extensions_hash:[ubyte];       // SHA-256 of sorted "id@version\n" of enabled extensions

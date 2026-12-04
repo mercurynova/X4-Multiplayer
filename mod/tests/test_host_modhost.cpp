@@ -15,7 +15,7 @@ using x4mp::game::UniverseId;
 
 namespace {
 // ---- fake game exports (the ModHost resolves them through FakePlatform::functions) ----
-const char* g_suffix = "611726";
+const char* g_suffix = "634655";
 GameVersionPod g_version{9, 0};
 UniverseId g_obj = 0;
 bool g_paused = false;
@@ -75,7 +75,7 @@ struct Fixture {
   x4mp::test::FakePlatform platform{dir.path};
   Fixture() {
     install_game(platform);
-    g_suffix = "611726";
+    g_suffix = "634655";
     g_version = {9, 0};
     g_obj = 0;
     g_paused = false;
