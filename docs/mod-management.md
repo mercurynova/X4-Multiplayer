@@ -353,7 +353,7 @@ Changes need a game restart. The X4MP launcher can do the enable/disable part fo
 `GET /api/v1/join/mod-manifest` on 47790 returns the effective session list for players:
 
 ```json
-{ "session": "Friday Run", "policyVersion": 7, "gameBuild": "900-611726",
+{ "session": "Friday Run", "policyVersion": 7, "gameBuild": "900-634655",
   "unknownDefault": "AllowClientOnly",
   "mods": [ { "id": "ws_2042901274", "name": "SirNukes Mod Support APIs", "rule": "Allowed",
               "enabled": true, "class": "ClientOnly", "version": "195",

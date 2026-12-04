@@ -96,7 +96,7 @@ $hasX4 = Test-Path $x4exe
 Report "game" "X4 install" $hasX4 $X4Dir "pass -X4Dir <path> if installed elsewhere"
 if ($hasX4) {
     $ver = (Get-Content (Join-Path $X4Dir "version.dat") -ErrorAction SilentlyContinue | Select-Object -First 1)
-    Report "game" "X4 version 900 (9.00)" ($ver -eq "900") "version.dat=$ver" "the mod is pinned to 9.00 build 611726; disable Steam auto-update"
+    Report "game" "X4 version 900 (9.00)" ($ver -eq "900") "version.dat=$ver" "the mod is pinned to 9.00 build 634655; disable Steam auto-update"
     $dlcs = (Get-ChildItem (Join-Path $X4Dir "extensions") -Directory -Filter "ego_dlc_*" -ErrorAction SilentlyContinue).Name -join ", "
     Report "game" "DLCs (must match across players)" $true $dlcs ""
 }

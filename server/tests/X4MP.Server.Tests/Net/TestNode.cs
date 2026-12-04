@@ -24,7 +24,7 @@ public sealed class TestNode(string name, byte[]? key = null)
 
     public string ModBuild { get; set; } = "abc1234";
 
-    public string GameBuild { get; set; } = "900-611726";
+    public string GameBuild { get; set; } = "900-634655";
 
     public string[] Extensions { get; set; } = ["ego_dlc_boron@1.0", "x4mp@0.1.0"];
 
@@ -52,7 +52,7 @@ public sealed class TestNode(string name, byte[]? key = null)
             ModBuild = ModBuild,
             GameVersion = "9.00",
             GameBuild = GameBuild,
-            X4nativeVersion = "v9.0.0-611726",
+            X4nativeVersion = "v9.0.0-634655",
             Platform = "win64",
             ExtensionsHash = [.. ExtensionsHash],
             Extensions = [.. Extensions],

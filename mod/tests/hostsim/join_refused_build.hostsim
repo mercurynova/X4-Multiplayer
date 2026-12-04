@@ -21,7 +21,7 @@ shutdown
 
 # --- 2. session 2: the real game reports an EMPTY build suffix; X4Native's release version names the build -------------------------
 set build_suffix none
-set x4native_version v9.0.0-611726
+set x4native_version v9.0.0-634655
 init
 expect-file extension/logs/x4mp.log build check: supported
 expect-sub on_frame_update

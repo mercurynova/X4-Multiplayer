@@ -54,7 +54,7 @@ below. The repo is the only memory that follows you between computers.
 | [spikes/session-1.md](spikes/session-1.md), [spikes/session-1-results.md](spikes/session-1-results.md) | In-game session 1 script and verdicts (2026-10-01) |
 
 ## Quick facts
-- Game: X4 9.00 build 611726 (pinned). Protected UI mode OFF. Same DLC set for all players.
+- Game: X4 9.00 build 634655 (pinned). Protected UI mode OFF. Same DLC set for all players.
 - Ports: 47780/TCP, 47781/UDP, 47790/HTTP.
 - Saves: `Documents\Egosoft\X4\<steam-id>\save\` (may be under OneDrive); load by name without `.xml.gz`.
 - Unpack game data: `python tools/x4cat_extract.py "<X4 dir>" x4-unpacked "<regex>"`.

@@ -254,7 +254,7 @@ server sends `Disconnect(HandshakeTimeout)`.
 |---|---|---|
 | Protocol | `major` must be equal. The session uses the lower `minor`. | `ProtocolMismatch` |
 | Mod | Equal to `required_mod_version` if pinned, else to the authority's. `mod_build` is compared in strict mode. | `ModVersionMismatch` |
-| Game build | In `supported_game_builds` (pinned `900-611726`) **and** equal to the authority's `game_build`. Always enforced (ADR-004). | `GameVersionMismatch` |
+| Game build | In `supported_game_builds` (pinned `900-634655`) **and** equal to the authority's `game_build`. Always enforced (ADR-004). | `GameVersionMismatch` |
 | Extensions | Fast path: `extensions_hash` equal to the authority's. The hash covers enabled DLCs and enabled `Sim`-class extensions only; the client-only library allowlist (`kuerteeUIExtensionsAndHUD`, `ws_3477279743`, `ws_2042901274`, `ws_3514258146`) and `x4native`/`x4mp` are excluded (ADR-043). On a mismatch the server evaluates the full `extensions:[ExtensionInfo]` list against the session `ModPolicy` (Required / Allowed / Blocked, default for unknown mods; [mod-management.md](mod-management.md) §3) and rejects only if the policy is violated. Library differences are info only. The policy's `enforcement` can downgrade a violation to a warning. | `ExtensionsMismatch` + `ModPolicyViolation` detail |
 | Auth | Valid `auth_proof` (when a password is set). Failures are delayed 1 s; limit 5 per minute per IP. | `AuthFailed` |
 | Ban | `SHA-256(player_key)` and source IP not banned | `Banned` |
@@ -1630,7 +1630,7 @@ and `InterestUpdate`.
 | Group | Setting |
 |---|---|
 | Transport | `TcpPort` 47780, `UdpPort` 47781, `HttpPort` 47790, `MaxFrameBytes` 1 MiB, `TickRateHz` 20, `BandwidthBudgetKBps` 256, `SaveBandwidthCapMBps` 0 |
-| Session | `ResumeGraceSeconds` 60, `AuthorityGraceSeconds` 600 (was 120 before ADR-052 F13), `AutosaveMinutes` 15, `join_checkpoint_policy`, `SupportedGameBuilds` ["900-611726"] |
+| Session | `ResumeGraceSeconds` 60, `AuthorityGraceSeconds` 600 (was 120 before ADR-052 F13), `AutosaveMinutes` 15, `join_checkpoint_policy`, `SupportedGameBuilds` ["900-634655"] |
 | Interest | `NearRadius` 15 km, `PrefetchDepth` 1, `LingerSeconds` 20, `CaptureEvictSeconds` 60, `MaxGhosts` 4000 |
 | Teams | TeamPolicy (§14) |
 | Economy | EconomySettings (§15) |

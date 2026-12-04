@@ -18,8 +18,8 @@ in-game experiments.
 | [`docs/requirements.md`](docs/requirements.md) | Reference audit: REQ/PIT catalogue |
 
 Key consolidation outcomes: FlatBuffers everywhere except the Replication codec; ports
-TCP 47780 / UDP 47781 / HTTP 47790; pinned X4 9.00 build 611726 + X4Native
-v9.0.0-611726; symmetric team factions `x4mp_team_1..8`; persistent per-player avatars;
+TCP 47780 / UDP 47781 / HTTP 47790; pinned X4 9.00 build 634655 + X4Native
+v9.0.0-634655; symmetric team factions `x4mp_team_1..8`; persistent per-player avatars;
 in-band save transfer; checkpoint manifest binding for static objects.
 Section 2 and 3 below are the original draft and are superseded by the docs above.
 

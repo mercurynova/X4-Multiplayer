@@ -47,7 +47,7 @@ std::int64_t fk_clock() noexcept { return g_clock_ns; }
 double fk_time() { return g_time; }
 bool fk_paused() { return false; }
 game::GameVersionPod fk_version() { return {9, 0}; }
-const char* fk_suffix() { return "611726"; }
+const char* fk_suffix() { return "634655"; }
 UniverseId fk_occupied() { return g_occupied; }
 UniverseId fk_player() { return 9000; }
 

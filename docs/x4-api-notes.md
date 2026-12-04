@@ -25,8 +25,9 @@ Primary sources used (in order of trust):
   with attribution). The reference's bundled copy says `author="eg3r"`, `version="900"`.
 - Supports "X4: Foundations (v9.x, Windows x64)". No Linux support upstream (the
   reference's Linux build was a private fork). `[x4n]`
-- Releases are tagged by game build: `v9.0.0-607242`, `v9.0.0-611726` (latest seen,
-  released 2026-06-10). https://github.com/eg3r/X4Native/releases
+- Releases are tagged by game build: `v9.0.0-607242`, `v9.0.0-611726` (released 2026-06-10); the project is now pinned to
+  game build 634655 (hotfix, 2026-12-02): upstream had no release for it, so we vendor a build of
+  upstream commit `6819c485a2` (see `mod/third_party/x4native/v9.0.0-634655/PROVENANCE.md`). https://github.com/eg3r/X4Native/releases
 - Docs: `docs/EXTENSION_GUIDE.md`, `CONTRIBUTING.md`.
   https://github.com/eg3r/X4Native/blob/main/docs/EXTENSION_GUIDE.md
 - Requires **Protected UI Mode OFF** (Settings > Extensions). The Lua bootstrap checks
@@ -143,7 +144,7 @@ Source: https://raw.githubusercontent.com/eg3r/X4Native/main/sdk/x4native_extens
 
 ### 1.8 version_db and internal functions
 - `native/version_db/` holds three files: `func_history.json` (export add/remove history,
-  2068 entries, builds `900` … `900-611726`), `type_changes.json` (283 struct fingerprints),
+  2068 entries, builds `900` … `900-611726`; the 634655 vendoring adds `900-634655`), `type_changes.json` (283 struct fingerprints),
   and `internal_functions.json` (per-build **RVAs** plus `_find_hints`: unique strings, byte
   signatures, structural checks). The core loads it from
   `<x4native>/native/version_db/internal_functions.json` at startup.

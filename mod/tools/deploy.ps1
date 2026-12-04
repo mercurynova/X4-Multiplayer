@@ -29,7 +29,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $modDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$tag = 'v9.0.0-611726'
+$tag = 'v9.0.0-634655'
 
 function Find-X4Dir {
   $candidates = New-Object System.Collections.Generic.List[string]

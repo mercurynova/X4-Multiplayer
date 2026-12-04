@@ -25,7 +25,7 @@ $dry = [bool]$WhatIfPreference
 $X4Dir = Resolve-X4Dir $X4Dir -AllowMissing:$dry
 $extRoot = Join-Path $X4Dir 'extensions'
 $mod = Join-Path $Repo 'mod'
-$tag = 'v9.0.0-611726'
+$tag = 'v9.0.0-634655'
 
 if (Test-Path (Join-Path $extRoot 'x4mp')) {
     throw "Refusing to install: $(Join-Path $extRoot 'x4mp') exists. The real x4mp extension and the session-2 test kit must not run together; remove that folder first."

@@ -39,7 +39,7 @@ $X4Dir = Resolve-X4Dir $X4Dir -AllowMissing:$dry
 $user = Resolve-X4UserDir $UserId -AllowMissing:$dry
 $extRoot = Join-Path $X4Dir 'extensions'
 $mod = Join-Path $Repo 'mod'
-$tag = 'v9.0.0-611726'
+$tag = 'v9.0.0-634655'
 $product = Join-Path $extRoot $ProductExtension
 $parked = Join-Path $ParkedDir $ProductExtension
 

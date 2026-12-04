@@ -39,10 +39,10 @@ Doc abbreviations: **REQ** = `requirements.md`, **API** = `x4-api-notes.md`, **P
 ### ADR-004 Pinned game build; refuse on mismatch (Lead)
 - **Context:** X4Native RVAs and MD event ids are per build (PIT-045). PROTO §4.2 made a
   game-build mismatch a warning by default; MOD §1.5 allowed an `allow_unsupported_build` override.
-- **Decision:** pinned to **X4 9.00 build 611726** and **X4Native `v9.0.0-611726`**. The mod
+- **Decision:** pinned to **X4 9.00 build 611726** and **X4Native `v9.0.0-611726`** (**re-pinned 2026-12-04 to build 634655 / `v9.0.0-634655`**, see the amendment below). The mod
   refuses to connect on an unsupported build (no user override in release builds). The
   server rejects any node whose `game_build` is not in `SupportedGameBuilds` (default
-  `["900-611726"]`) with `GameVersionMismatch`, and any node whose game build differs from
+  `["900-634655"]` since the 2026-12-04 re-pin) with `GameVersionMismatch`, and any node whose game build differs from
   the authority's. `mod_version` + `mod_build` must equal the authority's exactly
   (`ModVersionMismatch`). `extensions_hash` (enabled DLC + extensions) must match
   (`ExtensionsMismatch`; admin may downgrade to a warning). `RequireSameGameBuild` is
@@ -53,6 +53,15 @@ Doc abbreviations: **REQ** = `requirements.md`, **API** = `x4-api-notes.md`, **P
 - **Consequences:** every X4 patch needs a new X4Native release and a new mod release. The
   supported-build list lives in one constant shared by mod and server (generated from
   `protocol/schema/common.fbs` constants or a shared JSON in `protocol/`).
+
+  **Amended 2026-12-04 (re-pin to the 9.00 hotfix, build 634655, Steam build 27093066):** the installed game moved to 634655 and
+  X4Native's version_db is per build, so every pin moved (`X4N_TAG`, `X4MP_GAME_BUILD_PIN`, `NetOptions.SupportedGameBuilds`,
+  `NodeClientOptions.GameBuild`, the packaging/deploy scripts, test defaults). Upstream had no `v9.0.0-634655` release, so the
+  vendored X4Native is **built by us from upstream commit `6819c485a2e23c1c2bb959371002c1cd5651e29e`** ("Update for v9.00-634655"),
+  not an official release (`mod/third_party/x4native/v9.0.0-634655/PROVENANCE.md`); replace it with the official release when it
+  ships (backlog E21). That commit's X4GameFunctions table change is append-only (+2 public, +6 internal functions). The newer
+  SDK also renames `x4n::stash::get(key, size*)` to `get_raw`; our wrappers were updated. The 611726 vendoring was removed
+  (git history keeps it). In-game verification on 634655 is pending (backlog E20).
 
 ### ADR-005 Encoding: FlatBuffers + one hand-packed codec (Lead)
 - **Context:** SRV §1.3 preferred hand-written LE structs (no NuGet); PROTO §2 chose
