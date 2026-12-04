@@ -34,6 +34,11 @@ below. The repo is the only memory that follows you between computers.
 | [research/player-portal.md](research/player-portal.md) | Player-facing web tab: market knowledge, fleets, empire notes and naming (ADR-050, post-M5) |
 | [research/starter-ships.md](research/starter-ships.md) | What the vanilla game starts give per race / story (ship macro + equipment macro ids): the source of the avatar starter ship + early-game loadout table (M3-11, ADR-049/051) |
 | [research/library-mods.md](research/library-mods.md) | SirNukes Mod Support APIs and kuertee UI Extensions: licenses, internals, coexistence (ADR-043) |
+| [research/mp-mods-comparison.md](research/mp-mods-comparison.md) | Other X4 multiplayer mods compared with X4MP (ideas only, ADR-055): what they confirm, candidate work C1-C16, the 634655 hotfix |
+| [research/lith7ium-notes.md](research/lith7ium-notes.md) | lith7ium: 2-player host + replicas (PolyForm NC, ideas only): interpolation, velocity frames, combat events, idempotent intents |
+| [research/unofficially-online-notes.md](research/unofficially-online-notes.md) | unofficially-online: lockstep successor of lith7ium (PolyForm NC, ideas only): SETA, on-foot NPC figures, effectdistance, money accounts, hot join |
+| [research/neresco-notes.md](research/neresco-notes.md) | neresco: Linux LAN host + same-save clients (no license; old-mod is a later snapshot): binding failure, ID map limit, pruning guards |
+| [research/x4online-apocca-notes.md](research/x4online-apocca-notes.md) | x4online-apocca: binary Windows app with save merging and puppet ships (no license, never run it) |
 | `../x4-unpacked/` (local only) | Extracted game Lua/MD/libraries; search for `ffi.cdef` signatures and MD usage |
 | `../references/old-mod/` (local only) | Old mod clone: lessons only, never copy code |
 

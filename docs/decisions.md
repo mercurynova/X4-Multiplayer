@@ -882,6 +882,11 @@ presence) and ADR-049 (team origins).
 - **Not decided here:** lowering the 15 min autosave default, or a "last checkpoint N min ago" display in the GUI (the other options in the F24 finding). The unplanned leave still loses the time since the last checkpoint.
 - **Known limits (game-only questions):** whether the checkpoint completes while the Multiplayer screen is open (the screen may pause the game; MD needs game time to collect the galaxy data); in that case the 60 s timeout leaves without the checkpoint. A player who is also in the middle of a normal autosave waits for that one first.
 
+### ADR-055 Other multiplayer mods are ideas-only references (user decision 2026-12-04)
+- **Context:** four third-party X4 multiplayer projects were studied (`references/lith7ium/`, `references/unofficially-online/`, `references/neresco/`, `references/x4online-apocca/`; notes in `docs/research/`, summary in `docs/research/mp-mods-comparison.md`). Two are PolyForm Noncommercial 1.0.0, two have no license.
+- **Decision (user):** ideas only. No code from any of them enters X4MP, though the user's own use is noncommercial: PolyForm Noncommercial cannot be combined with our public GPL-3.0 repo. X4MP keeps GPL-3.0 (relicensing to noncommercial was considered and declined: their code would not drop into our C#/C++ stack anyway, and it would tie the repo to their terms permanently).
+- **If a specific piece is ever worth taking as code:** ask that project's owner for a GPL-3.0 grant of that piece; nothing else changes.
+
 ## Part 2. Open questions for the user
 
 These are product decisions only. Each has a recommended default that the build will use
