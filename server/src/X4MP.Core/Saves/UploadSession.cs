@@ -86,6 +86,19 @@ internal sealed class UploadSession : IDisposable
 
     public bool PostEnd() => _queue.Writer.TryWrite(new Item(true, null));
 
+    /// <summary>
+    /// The task running <see cref="RunAsync"/>, set by the service when it starts the worker. A later upload of the same part file waits for it
+    /// (see <see cref="WaitFor"/>): <see cref="Abort"/> only signals, the worker still holds the <c>.part</c> file until it has unwound.
+    /// </summary>
+    public Task Finished { get; set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Workers of earlier uploads of the same part that must have fully ended (file closed) before this one opens the file. Without it a resume
+    /// that arrives right after the kill (before the old worker unwound, typically a kill before the first chunk) hit a sharing violation and was
+    /// answered <c>Aborted</c> ("storage error"), which the authority reports as a refused upload.
+    /// </summary>
+    public IReadOnlyList<Task> WaitFor { get; init; } = [];
+
     /// <summary>Stops the worker (the connection is gone or the session ended). The part file stays for a resume.</summary>
     public void Dispose() => _cts.Dispose();
 
@@ -109,6 +122,11 @@ internal sealed class UploadSession : IDisposable
         var ct = _cts.Token;
         try
         {
+            foreach (var earlier in WaitFor)
+            {
+                await earlier.WaitAsync(ct).ConfigureAwait(false);
+            }
+
             return await RunCoreAsync(ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

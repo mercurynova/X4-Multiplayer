@@ -74,6 +74,60 @@ public class FakeNodeLiveTests
     }
 
     [Fact]
+    public async Task ANodeWhoseHandshakeTimesOutReconnectsLikeTheRealMod()
+    {
+        // CI run 47414594818: a stalled server answered 2 of 5 bots after the client-side handshake timeout and the swarm failed on it.
+        await using var harness = (TcpHarness)await NetHarness.CreateAsync("tcp", Roomy(), withGateway: true, useActor: UseActor);
+        var front = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        front.Start();
+        int frontPort = ((System.Net.IPEndPoint)front.LocalEndpoint).Port;
+        int accepted = 0;
+        using var stop = new CancellationTokenSource();
+        var silent = new List<System.Net.Sockets.TcpClient>();
+        var acceptLoop = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    var inbound = await front.AcceptTcpClientAsync(stop.Token);
+                    if (Interlocked.Increment(ref accepted) == 1)
+                    {
+                        silent.Add(inbound); // the first handshake never gets a ServerHello
+                        continue;
+                    }
+
+                    var upstream = new System.Net.Sockets.TcpClient();
+                    await upstream.ConnectAsync(System.Net.IPAddress.Loopback, harness.Port, stop.Token);
+                    _ = Task.Run(() => inbound.GetStream().CopyToAsync(upstream.GetStream(), stop.Token), stop.Token);
+                    _ = Task.Run(() => upstream.GetStream().CopyToAsync(inbound.GetStream(), stop.Token), stop.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        });
+
+        var options = CliParser.Parse(["client", "--duration", "2"]).Options! with { Port = frontPort };
+        var output = new StringWriter();
+        int exit = await LiveRunner.RunAsync(options, output, Quick with { HandshakeTimeout = TimeSpan.FromMilliseconds(400) }, CancellationToken.None);
+
+        string text = output.ToString();
+        await stop.CancelAsync();
+        front.Stop();
+        await acceptLoop;
+        foreach (var c in silent)
+        {
+            c.Dispose();
+        }
+
+        Assert.Equal(0, exit);
+        Assert.Contains("handshake timed out (attempt 1 of 3), reconnecting", text);
+        Assert.Contains("welcome:", text);
+        Assert.Contains("errors=0", text);
+    }
+
+    [Fact]
     public async Task InspectConnectsListensAndSummarisesTheFramesItSaw()
     {
         await using var harness = (TcpHarness)await NetHarness.CreateAsync("tcp", Roomy(), withGateway: true, useActor: UseActor);
