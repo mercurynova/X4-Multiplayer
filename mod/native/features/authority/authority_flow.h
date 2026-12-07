@@ -158,6 +158,7 @@ class AuthorityFlow {
     std::string value;
     std::uint32_t index = 0;
   };
+  std::uint32_t server_string_floor_ = 0;  // F33: highest string index the server already holds at this join (AuthorityAssign.string_table_next - 1)
   std::vector<KnownString> known_strings_;  // every string (any kind) the server's table holds that this flow knows of (memory only)
   bool ghosts_cleaned_ = true;                        // M3-13: the pre-SaveGame hygiene check's verdict, sent as SaveUploadBegin.ghosts_cleaned
   std::vector<avatars::Record> manifest_avatars_;     // M3-11: the avatars as of SaveGame, for the manifest

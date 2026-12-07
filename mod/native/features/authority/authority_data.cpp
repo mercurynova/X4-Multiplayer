@@ -175,7 +175,9 @@ GalaxyPlan build_plan(const MdCollector& collected) {
   }
 
   if (const auto& ship = collected.ship()) {
-    plan.ship_macro_ref = intern(ship->macro, X4MP::Proto::StringKind::Macro);
+    // F33: the ship macro is deliberately NOT interned here. It depends on the player's ship, not on the galaxy: a re-hosted session keeps the
+    // server's string table, where the same index may already name another macro (the first session added avatar macros before the host ship), and
+    // the server refuses a conflicting index. The self-spawn appends the macro above the server's top index instead (late_ship_macro_ref).
     if (const auto it = sector_index.find(ship->sector); it != sector_index.end()) plan.ship_sector = it->second;
   }
   return plan;

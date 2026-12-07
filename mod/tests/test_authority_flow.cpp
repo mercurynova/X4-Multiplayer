@@ -91,7 +91,9 @@ TEST_CASE("build_plan indexes sectors, dedupes links and interns strings", "[aut
   CHECK(plan.links.size() == 2);  // a-b (seen twice) and b-c
   CHECK(plan.ship_sector == 2);
   CHECK(plan.player_faction_ref != 0);
-  CHECK(plan.ship_macro_ref != 0);
+  // F33: the table depends on the galaxy only, never on which ship the player flies (a re-hosted session keeps the server's table; an index the
+  // plan gave to the ship macro could already name another macro there, and the server keeps the old one)
+  CHECK(std::none_of(plan.strings.begin(), plan.strings.end(), [](const auto& s) { return s.value == "ship_macro"; }));
   CHECK(plan.sectors[0].owner_ref == plan.sectors[1].owner_ref);
   CHECK(plan.sectors[0].owner_ref != plan.sectors[2].owner_ref);
   // string indices are unique and 1-based

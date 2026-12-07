@@ -68,7 +68,6 @@ struct GalaxyPlan {
   std::vector<x4mp::authority::LinkDesc> links;      // one entry per unordered pair
   std::vector<x4mp::authority::StringDesc> strings;  // factions + the ship macro; indices are stable per plan
   std::uint32_t player_faction_ref = 0;
-  std::uint32_t ship_macro_ref = 0;
   std::uint16_t ship_sector = 0;  // sector index of the ship, 0 = unknown
 };
 // An empty sector list (nothing collected) gives an empty plan; the caller must treat that as "no galaxy".
