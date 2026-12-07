@@ -437,7 +437,7 @@ void AvatarsFeature::on_frame(host::HostContext& ctx, const host::FrameInfo& inf
                   "avatars: [drive] avatars=" + std::to_string(s.dir->size()) + " live=" + std::to_string(s.dir->live_count()) + " states_in=" + std::to_string(st.states_in) +
                       " unknown_net_id=" + std::to_string(st.states_unknown) + " set_pose=" + std::to_string(st.set_pose_calls) + " unmapped_sector=" +
                       std::to_string(st.unmapped_sector) + " vel_hints=" + std::to_string(st.vel_hints) + " repairs=" + std::to_string(st.repairs) +
-                      " engine_moved=" + std::to_string(st.engine_moved) + " engine_highway=" + std::to_string(st.engine_highway));
+                      " engine_cell_offset=" + std::to_string(st.engine_cell_offset) + " engine_moved=" + std::to_string(st.engine_moved) + " engine_highway=" + std::to_string(st.engine_highway));
     }
     s.last_stats = st;
   }

@@ -18,6 +18,16 @@ struct Vec3 {
 [[nodiscard]] inline double length(Vec3 a) noexcept { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
 [[nodiscard]] inline double distance(Vec3 a, Vec3 b) noexcept { return length(a - b); }
 
+// F34 (2026-12-07 evidence): the game sometimes reads an object back displaced by a WHOLE-ZONE-CELL vector (every logged distance was 64 km x sqrt(n):
+// 90509.7 = sqrt(2), 202385.8 = sqrt(10), 256000 = 4, 263878.7 = sqrt(17), 320000 = 5, 326337.3 = sqrt(26), 389296.8 = sqrt(37)), steadily, at speed 0,
+// with the object never seen to move. That is a frame mismatch of the read-back, not an engine move. True when every axis of `delta` is within tol_m of a
+// multiple of cell_m and the vector is at least half a cell long (cell_m <= 0 disables).
+[[nodiscard]] inline bool is_whole_cell_offset(Vec3 delta, double cell_m, double tol_m = 5.0) noexcept {
+  if (cell_m <= 0 || length(delta) < cell_m * 0.5) return false;
+  const auto on_grid = [&](double v) { return std::fabs(v - std::round(v / cell_m) * cell_m) <= tol_m; };
+  return on_grid(delta.x) && on_grid(delta.y) && on_grid(delta.z);
+}
+
 struct Euler {
   double yaw = 0, pitch = 0, roll = 0;
 };

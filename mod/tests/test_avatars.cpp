@@ -1497,6 +1497,32 @@ TEST_CASE("avatars.director (M3-34): the engine guard puts back a held avatar wi
   CHECK(d3.stats().engine_moved == 0);
 }
 
+// F34 (2026-12-07): the game read the avatar back 64 km x sqrt(n) away (320000.0 m, 202385.8 m ...), steadily, while nothing moved on screen. A whole-cell
+// offset is a frame mismatch of the read: counted and logged, but no repair state (no calm restart, no velocity zeroing); a real 5 km move still counts.
+TEST_CASE("avatars.director (F34): a read-back off by whole 64 km zone cells is not an engine move", "[avatars][f34]") {
+  FakeEnv env;
+  AvatarDirector d(env);
+  Clock c;
+  d.on_roster(roster_with({{2, {"Bob", 1}}}));
+  const auto id = provision(d, env, c, 2, 1, "Bob");
+  const auto net = env.spawns_sent.at(0).at(0).net_id;
+  fly(d, env, c, net, 300.0, 3.0);
+  for (int i = 0; i < 30; ++i) {
+    env.objs[id].pose.x += 320'000.0;                 // 5 cells
+    env.objs[id].pose.y += (i % 2) ? 64'000.0 : 0.0;  // sqrt(26) x 64 km on alternate frames
+    fly(d, env, c, net, 300.0, 0.02);
+  }
+  CHECK(d.stats().engine_moved == 0);
+  CHECK(d.stats().engine_cell_offset >= 1);
+  CHECK(std::any_of(env.logs.begin(), env.logs.end(), [](const std::string& l) { return l.find("whole number of 64000 m zone cells") != std::string::npos; }));
+  // a genuine displacement is still caught
+  for (int i = 0; i < 30; ++i) {
+    env.objs[id].pose.y += 5000.0;
+    fly(d, env, c, net, 300.0, 0.02);
+  }
+  CHECK(d.stats().engine_moved >= 1);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // F28 review: a repeated PlayerShip (the server re-asks on a slow bind) must not wipe the motion state of an avatar that is already online.
 TEST_CASE("avatars.director (F28): a repeated PlayerShip of an online avatar refreshes the answer without wiping its motion", "[avatars][f28]") {
