@@ -334,6 +334,9 @@ Send: both mod logs and the server log of steps 1, 4 and 5, the clock time of ea
 
 ## 634655 smoke test (backlog E20: X4 hotfix build, self-built X4Native; two PCs: Alice = authority, Bob = client)
 
+> **Status (2026-12-07): PASSED** on two PCs, no privacy notice shown. New findings F33 (wrong ship type after a re-host) and
+> F34 (engine guard, round distances): [results](spikes/session-4-2026-12-07-results.md).
+
 What changed: X4 9.00 hotfix build 634655 replaced 611726 on both PCs. The mod now pins `900-634655` and ships an X4Native
 we built from the upstream 634655 commit (no official release yet). Nothing else in the mod changed, so this only checks
 that the new base loads and a normal session still works. About 20 minutes.
