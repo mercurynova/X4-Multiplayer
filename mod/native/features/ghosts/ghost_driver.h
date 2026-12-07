@@ -163,13 +163,14 @@ struct GhostConfig {
   std::int64_t guard_log_interval_us = 5'000'000;
   double guard_min_m = 30.0;
   double guard_speed_s = 0.3;
+  double guard_zone_cell_m = 64'000.0;  // F34: a read-back off by a whole number of these cells (every axis) is a frame mismatch, not an engine move (0 = off)
 };
 
 struct DriverCounters {
   std::uint64_t spawned = 0, respawned = 0, removed = 0, hidden = 0, shown = 0, adopted = 0, adopt_dropped = 0;
   std::uint64_t spawn_failed = 0, faction_missing = 0, invalid_dropped = 0, blocked_removals = 0, remove_failed = 0;
   std::uint64_t places = 0, sector_changes = 0, hints_sent = 0, redressed = 0, unmapped_frames = 0, deferred_clearance = 0;
-  std::uint64_t guard_reads = 0, engine_moved = 0, engine_sector = 0, engine_highway = 0;  // M3-34 engine guard
+  std::uint64_t guard_reads = 0, engine_moved = 0, engine_sector = 0, engine_highway = 0, engine_cell_offset = 0;  // M3-34 engine guard
 };
 
 struct FrameStats {

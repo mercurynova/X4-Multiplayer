@@ -640,6 +640,30 @@ TEST_CASE("M3-34: the engine guard puts back an object the engine moved (a highw
   CHECK(off.world.read_calls == 0);
 }
 
+TEST_CASE("F34: a read-back off by whole 64 km zone cells is a frame mismatch: counted and logged, not an engine move", "[ghosts][driver][f34]") {
+  // 2026-12-07: 90509.7 = 64 km x sqrt(2), 202385.8 = sqrt(10), 320000.0 = 5 cells, steadily, the ghost never seen to move
+  Rig r;
+  r.add(11, line_track(0.0), Rig::info(11, 2, "Pax", 2));
+  r.run(2.0);
+  REQUIRE(r.world.only() != nullptr);
+  const std::uint64_t id = r.world.only()->id;
+  for (int i = 0; i < 40; ++i) {
+    r.world.objs[id].pose.pos = r.world.objs[id].pose.pos + Vec3{64'000.0 * 3, 64'000.0, 0};
+    (void)r.step();
+  }
+  CHECK(r.driver->counters().engine_cell_offset >= 1);
+  CHECK(r.driver->counters().engine_moved == 0);
+  bool logged = false;
+  for (const auto& l : r.all_logs) logged = logged || l.find("whole number of 64000 m zone cells") != std::string::npos;
+  CHECK(logged);
+  // a displacement that is NOT a whole number of cells is still an engine move
+  for (int i = 0; i < 40 && r.driver->counters().engine_moved == 0; ++i) {
+    r.world.objs[id].pose.pos = r.world.objs[id].pose.pos + Vec3{286'216.7, 0, 0};
+    (void)r.step();
+  }
+  CHECK(r.driver->counters().engine_moved >= 1);
+}
+
 TEST_CASE("M3-34: a re-hosted authority's ghost spawns without any sample, shows nothing until the real pose, then holds exactly that pose (Finding 22)", "[ghosts][driver][m334]") {
   // The spawn carries no state (the server withholds a pose-less self-spawn); the first Replication entry is the real pose; then only keyframes
   // of the resting ship arrive, every 15 s, with ever-newer times and the SAME pose. The ghost must never be anywhere else.

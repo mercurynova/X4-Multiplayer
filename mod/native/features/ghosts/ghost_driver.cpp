@@ -302,8 +302,19 @@ void GhostDriver::guard_check(Ghost& g, std::int64_t now_us, double speed_mps) {
   const bool other_sector = st->sector != 0 && g.sector_id != 0 && st->sector != g.sector_id;
   const double d = other_sector ? 0.0 : ghost::distance(st->pose.pos, g.last_pose.pos);
   const double tol = cfg_.guard_min_m + speed_mps * cfg_.guard_speed_s;
-  const bool far = !other_sector && d > tol;
+  // F34: a read-back off by whole zone cells is a frame mismatch of the read, not a move: no repair, no hint zeroing, no calm restart
+  const bool cell_offset = !other_sector && d > tol && ghost::is_whole_cell_offset(st->pose.pos - g.last_pose.pos, cfg_.guard_zone_cell_m);
+  const bool far = !other_sector && d > tol && !cell_offset;
   const bool moved = other_sector || far;
+  if (cell_offset) {
+    ++counters_.engine_cell_offset;
+    if (g.last_guard_log_us == 0 || now_us - g.last_guard_log_us >= cfg_.guard_log_interval_us) {
+      g.last_guard_log_us = now_us;
+      log(kInfo, std::format("ghost engine guard: net={} label='{}' read-back is {:.1f} m from the placed pose = a whole number of {:.0f} m zone cells: a frame mismatch of the read, ignored (read {:.1f},{:.1f},{:.1f} placed {:.1f},{:.1f},{:.1f}; total {})",
+                             g.info.net_id, g.label, d, cfg_.guard_zone_cell_m, st->pose.pos.x, st->pose.pos.y, st->pose.pos.z, g.last_pose.pos.x, g.last_pose.pos.y,
+                             g.last_pose.pos.z, counters_.engine_cell_offset));
+    }
+  }
   if (!moved && !st->in_highway) return;
   if (other_sector) ++counters_.engine_sector;
   else if (far) ++counters_.engine_moved;
