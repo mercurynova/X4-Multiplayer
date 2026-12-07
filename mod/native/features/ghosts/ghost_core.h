@@ -96,6 +96,11 @@ class GhostCore {
   void on_entity_change(std::span<const std::uint8_t> payload);
   void on_entity_despawn(std::span<const std::uint8_t> payload);
   void on_replication(std::span<const std::uint8_t> payload, std::int64_t now_us);
+  void resolve_pending_macros();
+
+  // net_id -> macro string index of the ghost records created while that string was unknown (the server's string catch-up for a late
+  // joiner is paced on a separate task, so an EntitySpawn can be decoded before it). Resolved when the string arrives.
+  std::map<std::uint32_t, std::uint32_t> pending_macro_;
 };
 
 }  // namespace x4mp::features::ghosts

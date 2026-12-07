@@ -168,6 +168,16 @@ void GhostDriver::on_change(std::uint32_t net_id, std::optional<std::string> nam
   dirty_ = true;
 }
 
+bool GhostDriver::set_macro(std::uint32_t net_id, std::string_view macro) {
+  Ghost* g = find(net_id);
+  if (!g || macro.empty() || !g->info.macro.empty()) return false;
+  g->info.macro = std::string(macro);
+  g->spawn_not_before_us = 0;  // spawn on the next frame instead of waiting out the retry delay
+  dirty_ = true;
+  log(kInfo, std::format("ghost macro resolved late: net={} macro={}", net_id, macro));
+  return true;
+}
+
 void GhostDriver::on_despawn(std::uint32_t net_id, DespawnKind kind) {
   Ghost* g = find(net_id);
   if (!g) return;

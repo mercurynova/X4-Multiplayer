@@ -144,6 +144,23 @@ void GhostCore::on_string_table(std::span<const std::uint8_t> payload) {
   for (const auto* e : *m->entries()) {
     if (e && e->value()) strings.set(e->index(), static_cast<std::uint8_t>(e->kind()), str(e->value()));
   }
+  resolve_pending_macros();
+}
+
+void GhostCore::resolve_pending_macros() {
+  for (auto it = pending_macro_.begin(); it != pending_macro_.end();) {
+    if (!driver.has(it->first)) {
+      it = pending_macro_.erase(it);
+      continue;
+    }
+    const std::string_view macro = strings.value(it->second);
+    if (macro.empty()) {
+      ++it;
+      continue;
+    }
+    driver.set_macro(it->first, macro);
+    it = pending_macro_.erase(it);
+  }
 }
 
 void GhostCore::on_entity_spawn(std::span<const std::uint8_t> payload, std::int64_t now_us) {
@@ -188,8 +205,13 @@ void GhostCore::on_entity_spawn(std::span<const std::uint8_t> payload, std::int6
       i.vel = {wire::dequantize_velocity(s->vx(), coarse), wire::dequantize_velocity(s->vy(), coarse), wire::dequantize_velocity(s->vz(), coarse)};
       st = i;
     }
-    if (driver.on_spawn(info, now_us, st)) ++counters.spawn_player_ships;
-    else ++counters.spawn_ignored;
+    const bool wait_for_macro = info.macro.empty() && r->macro_ref() != 0;
+    if (driver.on_spawn(info, now_us, st)) {
+      ++counters.spawn_player_ships;
+      if (wait_for_macro) pending_macro_[info.net_id] = r->macro_ref();
+    } else {
+      ++counters.spawn_ignored;
+    }
   }
 }
 
@@ -228,6 +250,7 @@ void GhostCore::on_entity_despawn(std::span<const std::uint8_t> payload) {
   for (const auto* e : *m->entries()) {
     if (!e) continue;
     const DespawnKind k = e->reason() == P::DespawnReason::DockedInside ? DespawnKind::HideOnly : DespawnKind::Remove;
+    if (k == DespawnKind::Remove) pending_macro_.erase(e->net_id());
     driver.on_despawn(e->net_id(), k);
   }
 }
