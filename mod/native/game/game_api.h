@@ -68,7 +68,7 @@ struct GameFns {
   UniverseId (*GetPlayerContainerID)() = nullptr;
   UniverseId (*GetContextByClass)(UniverseId componentid, const char* classname, bool includeself) = nullptr;
   bool (*IsValidComponent)(UniverseId componentid) = nullptr;
-  // M3 exports (M3-04): ghosts, avatars, own-ship tracking, takeover. Signatures verified against the X4Native 9.0.0-611726 table.
+  // M3 exports (M3-04): ghosts, avatars, own-ship tracking, takeover. Signatures verified against the X4Native 9.0.0-634655 table.
   UniverseId (*SpawnObjectAtPos2)(const char* macroname, UniverseId sectorid, PosRotPod offset, const char* ownerid) = nullptr;
   void (*ActivateObject)(UniverseId objectid, bool active) = nullptr;
   void (*SetObjectSectorPos)(UniverseId objectid, UniverseId sectorid, PosRotPod offset) = nullptr;

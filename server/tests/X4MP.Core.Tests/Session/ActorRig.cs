@@ -360,7 +360,7 @@ public sealed class ActorRig : IAsyncDisposable
             ProtocolMinor = ProtocolConstants.ProtocolMinor,
             ModVersion = "0.1.0",
             ModBuild = modBuild ?? "build",
-            GameBuild = "900-611726",
+            GameBuild = "900-634655",
             ExtensionsHash = [.. new byte[32]],
             Extensions = ["x4mp@0.1.0"],
             PlayerKey = [.. identity.Key],

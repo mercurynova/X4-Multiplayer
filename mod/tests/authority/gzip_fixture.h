@@ -30,7 +30,7 @@ inline std::uint32_t crc32_update(std::uint32_t crc, const std::uint8_t* p, std:
 inline bool write_stored_gzip(const std::string& path, std::uint64_t min_bytes, std::uint64_t seed, std::uint64_t* bytes_out = nullptr) {
   std::string xml =
       "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"X4MP fixture " + std::to_string(seed) +
-      "\" date=\"1760000000\"/><game id=\"x4mp-fake\" version=\"900\" build=\"611726\"/><player name=\"Fixture\" location=\"{galaxy}\" "
+      "\" date=\"1760000000\"/><game id=\"x4mp-fake\" version=\"900\" build=\"634655\"/><player name=\"Fixture\" location=\"{galaxy}\" "
       "money=\"1000\"/></info><universe seed=\"1\"><!--";
   const std::string tail = "--></universe></savegame>";
   std::uint64_t x = seed * 0x9E3779B97F4A7C15ull + 0x1234567ull;

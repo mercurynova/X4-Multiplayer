@@ -36,7 +36,7 @@ deployment, wire compatibility with the reference mod, Egosoft's SLNet/Ventures 
 flowchart LR
   subgraph AUTH["X4 node: Authority (simulates universe)"]
     A_LUA["Lua UI + MD shims"] --- A_DLL["x4mp.dll<br/>Authority pipeline<br/>capture · avatars · SaveJob"]
-    A_DLL --- A_X4N["X4Native v9.0.0-611726"]
+    A_DLL --- A_X4N["X4Native v9.0.0-634655"]
   end
   subgraph CLI["X4 node: Client (one per player)"]
     C_LUA["Lua UI: Join · HUD · Chat · Economy"] --- C_DLL["x4mp.dll<br/>Client pipeline<br/>ghosts · matching · interpolation"]
@@ -74,8 +74,8 @@ flowchart LR
   intents and economy requests.
 - **Admin browsers** on the LAN. **Observers** (FakeNode `inspect`) for diagnostics.
 - One active session per server in v1 (design allows N).
-- Start order: server → authority → clients. Pinned build: X4 9.00 / 611726 and X4Native
-  `v9.0.0-611726` everywhere (ADR-004).
+- Start order: server → authority → clients. Pinned build: X4 9.00 / 634655 and X4Native
+  `v9.0.0-634655` everywhere (ADR-004).
 
 ---
 
@@ -377,7 +377,7 @@ Retention: events/chat 30 days; unpinned unreferenced saves beyond 10 deleted.
   Capabilities (`common.fbs` `Capability`) gate optional features
   (`UdpRealtime`, `SaveHttp`, `InterestHint`, `DamageSync`, `Lz4Frames`, …) and report
   node health (`MdHooks`, `NativeFrameTick`, `TeamFactions`).
-- **Game/X4Native:** pinned `900-611726` / `v9.0.0-611726`; mod refuses to connect on any
+- **Game/X4Native:** pinned `900-634655` / `v9.0.0-634655`; mod refuses to connect on any
   other build; server enforces `supported_game_builds` and equality with the authority
   (ADR-004). Each X4 patch ⇒ new X4Native tag ⇒ new mod release (+ CI check that
   `version_db/internal_functions.json` covers every supported build).
@@ -416,7 +416,7 @@ X4MP/
 │   ├─ native/ core/ (pure C++) · game/ (only X4-touching code) · roles/ · features/ · bridge/ · main.cpp
 │   ├─ tests/                    Catch2 (core/, roles/ via FakeGame), headless net client test
 │   ├─ extension/x4mp/           content.xml ui.xml x4native.json ui/ md/ libraries/ t/ config/
-│   ├─ third_party/x4native/v9.0.0-611726/   vendored SDK + runtime + version_db + LICENSE + VERSION
+│   ├─ third_party/x4native/v9.0.0-634655/   vendored SDK + runtime + version_db + LICENSE + VERSION
 │   └─ tools/ deploy.ps1 · selftest · replay/
 ├─ tools/
 │   ├─ X4MP.FakeNode/            fake authority / clients / swarm / fuzz / inspect (C#)

@@ -24,7 +24,7 @@ using x4mp::game::UniverseId;
 
 namespace {
 GameVersionPod fk_version() { return {9, 0}; }
-const char* fk_suffix() { return "611726"; }
+const char* fk_suffix() { return "634655"; }
 double g_time = 100.0;
 double fk_time() { return g_time; }
 bool fk_paused() { return false; }

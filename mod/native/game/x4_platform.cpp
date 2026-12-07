@@ -54,7 +54,7 @@ bool X4Platform::stash_set(const char* key, const void* data, std::uint32_t size
 }
 
 const void* X4Platform::stash_get(const char* key, std::uint32_t* size) {
-  return api_ok() ? ::x4n::stash::get(key, size) : nullptr;
+  return api_ok() ? ::x4n::stash::get_raw(key, size) : nullptr;
 }
 
 bool X4Platform::stash_remove(const char* key) { return api_ok() && ::x4n::stash::remove(key); }

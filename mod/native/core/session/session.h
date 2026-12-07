@@ -185,7 +185,7 @@ struct ClientIdentity {
   std::string mod_version = "0.1.0";
   std::string mod_build = "dev";
   std::string game_version = "9.00";
-  std::string game_build = "900-611726";
+  std::string game_build = "900-634655";
   std::string x4native_version = "9.0.0";
   std::string platform = "win64";
 };

@@ -98,7 +98,7 @@ internal sealed class FakeHandshakeServer
             ProtocolMajor = ProtocolMajor, ProtocolMinor = ProtocolConstants.ProtocolMinor, ServerVersion = "test", ServerName = "FakeServer",
             SessionId = new Id128T { Lo = 1, Hi = 2 }, Nonce = [.. _nonce],
             Auth = _password is null ? AuthMethod.None : AuthMethod.SessionPassword, Phase = SessionPhase.Running,
-            RequiredGameBuild = "", SupportedGameBuilds = ["900-611726"], RequiredModVersion = "", ExtensionsHash = [],
+            RequiredGameBuild = "", SupportedGameBuilds = ["900-634655"], RequiredModVersion = "", ExtensionsHash = [],
         };
         await Send(stream, MsgType.ServerHello, b => ServerHello.Pack(b, hello));
 

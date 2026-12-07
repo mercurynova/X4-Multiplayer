@@ -38,7 +38,7 @@ run `gh auth switch -u mercurynova`.
 - `references/old-mod/` is a previous X4 multiplayer mod (private clone; the owner has the URL): **unlicensed, binary-only.
   Read for lessons, never copy code.** Every folder under `references/` (git-ignored) is read-only reference material, never copied from.
 - Never modify the X4 install. `x4-unpacked/` is extracted game data, read-only reference.
-- Pinned game build: **X4 9.00 build 611726**, X4Native **v9.0.0-611726**.
+- Pinned game build: **X4 9.00 build 634655** (hotfix, moved from 611726 on 2026-12-04), X4Native **v9.0.0-634655**, currently a **self-built** copy from upstream commit `6819c485a2` (no official release yet; see `mod/third_party/x4native/v9.0.0-634655/PROVENANCE.md`, backlog E21).
 - Mod config comes from files, never env vars (Steam relaunch drops them).
 - Never remove the player's own ship (instant game over). MD callbacks may run off the
   main thread: copy data only, and call game APIs on the frame update.

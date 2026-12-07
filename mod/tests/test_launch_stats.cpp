@@ -156,7 +156,7 @@ TEST_CASE("launch: consume_launch_file deletes the file in every case", "[launch
 }
 
 namespace {
-const char* g_suffix = "611726";
+const char* g_suffix = "634655";
 x4mp::game::GameVersionPod g_version{9, 0};
 x4mp::game::GameVersionPod fk_version() { return g_version; }
 const char* fk_suffix() { return g_suffix; }
