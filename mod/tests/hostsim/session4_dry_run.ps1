@@ -279,7 +279,7 @@ try {
         Expect-Kit $r 'start-fake-clients -WhatIf' 0 @('swarm', '--wingman Pilot', '--clients 3', '--avatar-timeout 90', '--chat-echo', "In-game admin password", 'uploaded from save_007')
         Expect-Kit (Run-Kit 'start-fake-clients.ps1' @('-Wingmen', '0', '-WhatIf')) 'start-fake-clients -Wingmen 0' 1 @('Wingmen must be')
         $r = Run-Kit 'start-server-lan.ps1' @('-SaveName', 'save_007', '-JoinPassword', 'Testpw-314159', '-WhatIf')
-        Expect-Kit $r 'start-server-lan -WhatIf' 0 @('PC B joins', 'Windows Defender Firewall', 'ALL interfaces', 'join password: set', 'Disable-NetFirewallRule')
+        Expect-Kit $r 'start-server-lan -WhatIf' 0 @('PC B joins', 'Windows Defender Firewall', 'ALL interfaces', 'join password: set', 'New-NetFirewallRule -DisplayName ''X4MP block UDP \(step 3.5\)'' .*-Action Block')
         Expect-Kit (Run-Kit 'upload-save.ps1' @('-SaveName', 'save_007', '-WhatIf')) 'upload-save -WhatIf' 0 @('Plan')
         Expect-Kit (Run-Kit 'make-client-kit.ps1' @('-WhatIf')) 'make-client-kit -WhatIf' 0 @('tools\\session4\\install.ps1', 'START-HERE-PC-B.txt', 'x4mp\.dll')
         Expect-Kit (Run-Kit 'install.ps1' (@('-WhatIf') + $dlcX4)) 'install -WhatIf' 0 @('Would run')
@@ -309,11 +309,11 @@ if (-not `$r.File) { throw 'no DLC file' }
     }
 
     Step 'start-server-lan.ps1 -Check: addresses, firewall status and commands; it changes nothing' {
-        $fwBefore = @(Get-NetFirewallRule -DisplayName 'X4MP game TCP', 'X4MP game UDP', 'X4MP admin HTTP' -ErrorAction SilentlyContinue).Count   # a dev PC may already have them
+        $fwBefore = @(Get-NetFirewallRule -DisplayName 'X4MP game TCP', 'X4MP game UDP', 'X4MP admin HTTP', 'X4MP block UDP (step 3.5)' -ErrorAction SilentlyContinue).Count   # a dev PC may already have them
         $r = Run-Kit 'start-server-lan.ps1' @('-Check')
-        Expect-Kit $r 'start-server-lan -Check' 0 @('PC B joins: \d+\.\d+\.\d+\.\d+:47780', 'TCP 47780', 'UDP 47781', 'TCP 47790', 'New-NetFirewallRule|firewall', 'Disable-NetFirewallRule -DisplayName ''X4MP game UDP''', 'Enable-NetFirewallRule -DisplayName ''X4MP game UDP''')
-        if ($r.Text -match '(?m)^\s*New-NetFirewallRule') { Check ($r.Text -match '-RemoteAddress LocalSubnet') 'the printed rule is limited to the local subnet' }
-        Check (@(Get-NetFirewallRule -DisplayName 'X4MP game TCP', 'X4MP game UDP', 'X4MP admin HTTP' -ErrorAction SilentlyContinue).Count -eq $fwBefore) 'the script created no firewall rule'
+        Expect-Kit $r 'start-server-lan -Check' 0 @('PC B joins: \d+\.\d+\.\d+\.\d+:47780', 'TCP 47780', 'UDP 47781', 'TCP 47790', 'New-NetFirewallRule|firewall', 'New-NetFirewallRule -DisplayName ''X4MP block UDP \(step 3.5\)'' -Direction Inbound -Protocol UDP -LocalPort 47781 -Action Block', 'Remove-NetFirewallRule -DisplayName ''X4MP block UDP \(step 3.5\)''')
+        if ($r.Text -match '(?m)^\s*New-NetFirewallRule .*-Action Allow') { Check ($r.Text -match '-Action Allow .*-RemoteAddress LocalSubnet') 'the printed allow rule is limited to the local subnet' }   # the step-3.5 block rule has no remote scope
+        Check (@(Get-NetFirewallRule -DisplayName 'X4MP game TCP', 'X4MP game UDP', 'X4MP admin HTTP', 'X4MP block UDP (step 3.5)' -ErrorAction SilentlyContinue).Count -eq $fwBefore) 'the script created no firewall rule'
         Check ((@([regex]::Matches($r.Text, '(?m)^\s+(TCP|UDP) \d+\s+X4MP [^
 ]*(ok \(rule|covered only by another rule|MISSING|UNKNOWN|DISABLED)')).Count) -eq 3) 'M3-24: every port line says named rule present / covered only by another rule / missing'
         Check (-not (Test-Path (Join-Path $outDir 'data'))) '-Check started no server'

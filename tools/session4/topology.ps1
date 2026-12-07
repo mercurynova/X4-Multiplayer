@@ -92,7 +92,7 @@ function Get-ServerPortList {
 #   NamedEnabled $true|$false|$null   that rule is enabled
 #   NamedRemote  string               its remote addresses (COM path only; $null from the slow fallback)
 #   NamedTailscale $true|$false|$null does its remote scope include 100.64.0.0/10 (Tailscale) or any address
-# A port can be Covered by an unrelated rule (e.g. a program rule on all ports) while Named is $false: then the step-3.5 Disable/Enable lines do nothing.
+# A port can be Covered by an unrelated rule (e.g. a program rule on all ports) while Named is $false: then a step-3.5 line that toggles the named rule would do nothing.
 function Get-FirewallStatus {
     $WhatIfPreference = $false   # read only (see Get-LanAddresses)
     $ports = Get-ServerPortList
@@ -179,8 +179,10 @@ function Get-FirewallCommands($Only = $null) {
     return $lines.ToArray()
 }
 
-# For sitting 3, step 3.5 (UDP fallback): the commands that switch the UDP rule off and on again (run by the user, in an elevated PowerShell).
+# For sitting 3, step 3.5 (UDP fallback): the commands that block UDP and lift the block again (run by the user, in an elevated PowerShell).
+# Off adds an explicit inbound BLOCK rule (disabling the allow rule does nothing to a live UDP flow: the stateful firewall keeps it); On removes that rule.
 function Get-UdpToggleCommands {
-    $n = (Get-ServerPortList | Where-Object { $_.Protocol -eq 'UDP' } | Select-Object -First 1).Name
-    return @{ Off = "Disable-NetFirewallRule -DisplayName '$n'"; On = "Enable-NetFirewallRule -DisplayName '$n'" }
+    $u = Get-ServerPortList | Where-Object { $_.Protocol -eq 'UDP' } | Select-Object -First 1
+    $n = 'X4MP block UDP (step 3.5)'
+    return @{ Off = "New-NetFirewallRule -DisplayName '$n' -Direction Inbound -Protocol UDP -LocalPort $($u.Port) -Action Block"; On = "Remove-NetFirewallRule -DisplayName '$n'" }
 }
