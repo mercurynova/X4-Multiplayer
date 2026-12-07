@@ -207,6 +207,7 @@ TEST_CASE("AuthorityState round-trips and tolerates garbage", "[authority]") {
   s.host_net_id = 5;
   s.strings_sent = true;
   s.string_count = 12;
+  s.string_floor = 18;
   s.checkpoints = 3;
   s.loaded_sha.assign(32, 0xAB);
   const auto back = AuthorityState::from_json(s.to_json());
@@ -215,6 +216,8 @@ TEST_CASE("AuthorityState round-trips and tolerates garbage", "[authority]") {
   CHECK(back.host_net_id == 5);  // M3-14: the host ship's net id survives a reload
   CHECK(back.strings_sent);
   CHECK(back.string_count == 12);
+  CHECK(back.string_floor == 18);  // F33: survives the DLL reload between AuthorityAssign and the checkpoint
+  CHECK(AuthorityState::from_json("{}").string_floor == 0);
   CHECK(back.checkpoints == 3);
   CHECK(back.loaded_sha == s.loaded_sha);
 
@@ -253,4 +256,18 @@ TEST_CASE("F1c: forget_loaded_sha leaves no loaded-save claim for the next fresh
   AuthorityFlow::forget_loaded_sha(stash);
   CHECK(AuthorityFlow::stored_loaded_sha(stash).empty());
   CHECK(AuthorityState::from_json(stash.get(kStashKey).value_or("")).next_net_id == 9);  // the rest of the authority state is kept
+}
+
+TEST_CASE("F33: the server's string floor outlives the reload and the plan never lowers it", "[authority]") {
+  // AuthorityAssign (string_table_next 19) is followed by the save load's DLL reload; the resumed flow restores its state from the stash
+  AuthorityState s;
+  s.string_floor = 18;
+  s.string_count = 18;
+  const auto restored = AuthorityState::from_json(s.to_json());
+  // the 17-string plan is sent, then the self-spawn macro is appended at string_count + 1: it must clear the server's 18 entries
+  const auto count = strings_after_plan(17, restored.string_floor);
+  CHECK(count == 18);
+  CHECK(count + 1 > restored.string_floor);
+  CHECK(strings_after_plan(40, 18) == 40);
+  CHECK(strings_after_plan(17, 0) == 17);
 }

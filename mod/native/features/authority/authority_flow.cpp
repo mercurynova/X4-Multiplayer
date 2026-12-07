@@ -159,7 +159,7 @@ void AuthorityFlow::on_welcome(host::HostContext& ctx, bool resumed) {
     state_.host_net_id = 0;
     state_.strings_sent = false;
     state_.string_count = 0;
-    server_string_floor_ = 0;
+    state_.string_floor = 0;
     state_.next_net_id = 1;
     state_.checkpoints = 0;
     persist();
@@ -195,11 +195,9 @@ bool AuthorityFlow::on_frame(host::HostContext& ctx, std::uint16_t type, std::sp
       }
       // F33: the server keeps its string table across a re-host; indices up to next-1 are taken (possibly by other values than this plan's)
       if (const std::uint32_t next = a->string_table_next(); next > 1 && next != 0xFFFFFFFFu) {
-        server_string_floor_ = std::max(server_string_floor_, next - 1);
-        if (state_.string_count < server_string_floor_) {
-          state_.string_count = server_string_floor_;
-          persist();
-        }
+        state_.string_floor = std::max(state_.string_floor, next - 1);
+        state_.string_count = std::max(state_.string_count, state_.string_floor);
+        persist();  // the DLL reloads between this message and the checkpoint (the save load): the floor must survive it
       }
     }
     return true;
@@ -358,7 +356,7 @@ void AuthorityFlow::request_save(host::HostContext& ctx) {
     if (!send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(plan_.strings))) return fail(ctx, "StringTableAdd not sent");
     state_.strings_sent = true;
     // F33: after a re-host the server's table is the restored one, longer than this plan (AuthorityAssign.string_table_next): append above it
-    state_.string_count = std::max(static_cast<std::uint32_t>(plan_.strings.size()), server_string_floor_);
+    state_.string_count = strings_after_plan(plan_.strings.size(), state_.string_floor);
     spawn_strings_fresh_ = true;
     sent_macros_.clear();
     known_strings_.clear();
