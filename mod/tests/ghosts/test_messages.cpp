@@ -268,3 +268,39 @@ TEST_CASE("damaged frames never crash and are counted", "[ghosts][messages][fuzz
   CHECK_FALSE(GhostCore::wants(type_of(P::MsgType::ChatMessage)));
   CHECK_FALSE(r.core.on_frame_message(type_of(P::MsgType::ChatMessage), {}, kSelf, r.now));
 }
+
+TEST_CASE("session end drops the pending macro lookups: a reused net id is not re-macroed by a stale entry", "[ghosts][messages][strings]") {
+  CoreRig r;
+  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(31, 4, 4, 1, 7, 2, "[MP] Bob"));  // macro 7 unknown: pending
+  CHECK(r.core.counters.spawn_unresolved == 1);
+  r.core.reset_session(false);
+  for (int i = 0; i < 10; ++i) {
+    r.now += 16'667;
+    (void)r.core.driver.frame(r.now);
+  }
+  CHECK(r.world.objs.size() == 0);
+  // the new session: net id 31 again, now with a known macro; the new session's string 7 is a different ship
+  r.feed(type_of(P::MsgType::StringTableAdd), strings_payload({{1, P::StringKind::Macro, "ship_arg_s_fighter_01_a_macro"}, {2, P::StringKind::Faction, "x4mp_team_1"}}));
+  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(31, 4, 4, 1, 1, 2, "[MP] Bob"));
+  r.feed(type_of(P::MsgType::StringTableAdd), strings_payload({{7, P::StringKind::Macro, "ship_par_s_fighter_01_a_macro"}}));
+  CHECK(r.core.driver.has(31));
+  for (int i = 0; i < 120; ++i) {
+    r.now += 16'667;
+    (void)r.core.driver.frame(r.now);
+  }
+  REQUIRE(r.world.objs.size() == 1);
+  CHECK(r.world.only()->macro == "ship_arg_s_fighter_01_a_macro");
+}
+
+TEST_CASE("session end clears the string table; a resume keeps it", "[ghosts][messages][strings]") {
+  CoreRig r;
+  REQUIRE(r.core.strings.size() == 3);
+  r.core.reset_session(true);  // a resume of the same session: the server does not replay the strings
+  CHECK(r.core.strings.size() == 3);
+  CHECK(r.core.strings.value(1) == "ship_arg_s_fighter_01_a_macro");
+  r.core.reset_session(false);  // a real end: a rejoin resolves refs only from the new session's table
+  CHECK(r.core.strings.size() == 0);
+  CHECK(r.core.strings.value(1).empty());
+  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(40, 4, 4, 1, 1, 2, "[MP] Bob"));  // the old session's index 1 does not resolve any more
+  CHECK(r.core.counters.spawn_unresolved == 1);
+}

@@ -87,6 +87,11 @@ class GhostCore {
   // to the other features anyway). `now_server_us` = the receiver's server-clock estimate now.
   bool on_frame_message(std::uint16_t type, std::span<const std::uint8_t> payload, std::uint16_t self_player_id, std::int64_t now_server_us);
 
+  // The session is over: all ghosts go (removed on the next frame), the pending macro lookups are dropped, and so is the string table unless
+  // `keep_strings` (a resume of the same session: the server does not replay the table then, see StringTable). A rejoin resolves macro refs
+  // only from the new session's strings.
+  void reset_session(bool keep_strings);
+
   // Message type ids this core reacts to (the join feature's hook can pre-filter).
   [[nodiscard]] static bool wants(std::uint16_t type) noexcept;
 

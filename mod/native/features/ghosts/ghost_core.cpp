@@ -133,6 +133,12 @@ bool GhostCore::on_frame_message(std::uint16_t type, std::span<const std::uint8_
   }
 }
 
+void GhostCore::reset_session(bool keep_strings) {
+  driver.remove_all();
+  pending_macro_.clear();
+  if (!keep_strings) strings.clear();
+}
+
 void GhostCore::on_string_table(std::span<const std::uint8_t> payload) {
   const auto* m = verified_root<P::StringTableAdd>(payload);
   if (!m) {

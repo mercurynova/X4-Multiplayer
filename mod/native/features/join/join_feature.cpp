@@ -471,7 +471,7 @@ session::ClientIdentity JoinFeature::make_identity(host::HostContext& ctx) const
 }
 
 void JoinFeature::start_session(host::HostContext& ctx, const join::JoinRequest& request, const session::SessionIntent* resume) {
-  stop_session(ctx, "new join");
+  stop_session(ctx, "new join", resume != nullptr);
   stage_ = Stage::Joining;
   reject_.clear();
   detail_.clear();
@@ -549,7 +549,7 @@ void JoinFeature::start_session(host::HostContext& ctx, const join::JoinRequest&
   }
 }
 
-void JoinFeature::stop_session(host::HostContext& ctx, const char* why) {
+void JoinFeature::stop_session(host::HostContext& ctx, const char* why, bool resuming) {
   authority_.reset();  // M2-09
   // F1b: every leave ends the F1 main-menu watch and the open reload decision; a Join the player starts afterwards is not that session.
   menu_watch_.disarm();
@@ -573,7 +573,7 @@ void JoinFeature::stop_session(host::HostContext& ctx, const char* why) {
   chat::chat_hub().session_ended();  // M3-06: roster and chat history belong to the session
   teams::team_hub().session_ended();  // M3-08: the team model belongs to the session
   avatars::avatar_hub().session_ended();  // M3-11: queued avatar inputs belong to the session
-  ghosts::ghost_hub().session_ended();  // M3-10: the ghosts belong to the session too (removed on the next frame)
+  ghosts::ghost_hub().session_ended(resuming);  // M3-10: the ghosts belong to the session too (removed on the next frame); their strings too, except on a resume
 }
 
 bool JoinFeature::welcomed() const {

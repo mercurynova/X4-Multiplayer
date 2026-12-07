@@ -23,8 +23,9 @@ class GhostHub {
 
   // Every inbound session frame; ignored unless the node is a client and the type is one the ghost core reads.
   void on_frame_message(std::uint16_t type, std::span<const std::uint8_t> payload, std::uint16_t self_player_id);
-  // The session is over for good (leave, new join): all ghosts are removed on the next frame.
-  void session_ended();
+  // The session is over (leave, new join): all ghosts are removed on the next frame and the pending macro lookups go. The string table goes too,
+  // except for `resuming` (the new join is a resume of the same session: the server does not replay its strings).
+  void session_ended(bool resuming = false);
   // True when the local object id is a ghost this node spawned (the janitor and the takeover must skip those).
   [[nodiscard]] bool is_ghost_local(std::uint64_t local_id) const noexcept;
   // M3-13: how many ghosts this node's registry holds (0 without a ghost core). The authority's checkpoint check wants 0.

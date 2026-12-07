@@ -43,8 +43,8 @@ void GhostHub::on_frame_message(std::uint16_t type, std::span<const std::uint8_t
   core_->on_frame_message(type, payload, self_player_id, steady_us() + core_->clock_offset_us);
 }
 
-void GhostHub::session_ended() {
-  if (core_) core_->driver.remove_all();
+void GhostHub::session_ended(bool resuming) {
+  if (core_) core_->reset_session(resuming);
 }
 
 bool GhostHub::is_ghost_local(std::uint64_t local_id) const noexcept {
