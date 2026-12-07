@@ -167,7 +167,7 @@ try {
         $rep = Join-Path $tmp ('sync-report-' + ($r.Name -replace '\W', '_') + '.txt')
         # CI limits: the product targets (0.2 ms, 10 lines/s) are in the script defaults; this machine class gets a little room. The ghost windows with the
         # authority flying circles are judged strictly (path error), because that is deterministic.
-        $p = Start-P $psHost @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $syncReport, '-Log', $r.Log, '-Strict', '-MaxModP95Ms', "$MaxModP95Ms", '-MaxLogRate', "$MaxLogRate", '-MaxLatP95', '400') $rep
+        $p = Start-P $psHost @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $syncReport, '-Log', $r.Log, '-Strict', '-HostSim', '-MaxModP95Ms', "$MaxModP95Ms", '-MaxLogRate', "$MaxLogRate", '-MaxLatP95', '400') $rep
         if (-not $p.WaitForExit(60000)) { & taskkill /PID $p.Id /T /F *> $null; throw "sync-report for $($r.Name) did not finish" }
         $p.WaitForExit()
         Get-Content $rep | ForEach-Object { Write-Host "  $_" }

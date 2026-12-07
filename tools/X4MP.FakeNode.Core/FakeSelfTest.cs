@@ -14,7 +14,7 @@ public static class FakeSelfTest
     [
         ("PASS", "x4native.api", "game 9.00 x4native 9.0.0 exports 15/15"),
         ("PASS", "x4native.hooks", "md hooks installed"),
-        ("PASS", "build.supported", "611726"),
+        ("PASS", "build.supported", FakeBuild.Number),
         ("FAIL", "game.adapter", "options menu adapter probe failed (simulated)"),
         ("WARN", "saves.block", "no save-block ever written yet"),
         ("SKIP", "main_thread", "no jobs queued"),

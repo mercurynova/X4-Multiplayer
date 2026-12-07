@@ -79,7 +79,7 @@ class JoinFeature final : public host::IFeature {
 
   // ---- session ----
   void start_session(host::HostContext& ctx, const join::JoinRequest& request, const session::SessionIntent* resume);
-  void stop_session(host::HostContext& ctx, const char* why);
+  void stop_session(host::HostContext& ctx, const char* why, bool resuming = false);  // resuming: a start_session that resumes the same session keeps the ghost string table (the server does not replay it)
   void pump_session(host::HostContext& ctx);
   void handle_session_event(host::HostContext& ctx, const session::SessionEvent& event);  // M2-09 hook point
   void handle_save_ready(host::HostContext& ctx);
