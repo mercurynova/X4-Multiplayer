@@ -239,6 +239,9 @@ class GhostDriver {
   };
   [[nodiscard]] std::vector<GhostView> views() const;
   [[nodiscard]] std::size_t size() const noexcept { return ghosts_.size(); }
+  // The macro string of a record that was created before its StringTableAdd arrived (a late joiner's catch-up strings can come after the
+  // first spawns): fills it in and lets the next frame spawn the ghost. False when the record is gone or already has a macro.
+  bool set_macro(std::uint32_t net_id, std::string_view macro);
   [[nodiscard]] bool has(std::uint32_t net_id) const noexcept { return find(net_id) != nullptr; }
   [[nodiscard]] const DriverCounters& counters() const noexcept { return counters_; }
   // One "[sync] player=.. net=.. ..." line per tracked ghost with samples; resets the stats windows.

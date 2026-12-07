@@ -162,6 +162,35 @@ TEST_CASE("EntitySpawn: non-player entities, the own ship and unresolved strings
   CHECK(r.world.only()->owner == "x4mp_team_1");
 }
 
+TEST_CASE("EntitySpawn before its StringTableAdd: the ghost waits for the macro and spawns when it arrives (late-joiner string order)", "[ghosts][messages][strings]") {
+  CoreRig r;
+  // The server sends a late joiner's string table from a paced task while the spawns of the interest stream go out directly, so a spawn can be
+  // decoded first. Macro index 7 is not known yet: the record exists and the spawn is impossible, but only until the string shows up.
+  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(31, 4, 4, 1, 7, 2, "[MP] Bob"));
+  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(32, 5, 5, 1, 8, 2, "[MP] Eve"));
+  CHECK(r.core.counters.spawn_unresolved == 2);
+  for (int i = 0; i < 400; ++i) {
+    r.now += 16'667;
+    (void)r.core.driver.frame(r.now);
+  }
+  CHECK(r.world.objs.size() == 0);
+  r.feed(type_of(P::MsgType::StringTableAdd), strings_payload({{7, P::StringKind::Macro, "ship_arg_m_fighter_01_a_macro"}}));
+  r.feed(type_of(P::MsgType::EntityDespawn), despawn_payload(32, P::DespawnReason::Destroyed));  // Eve goes before her string ever comes
+  for (int i = 0; i < 120; ++i) {
+    r.now += 16'667;
+    (void)r.core.driver.frame(r.now);
+  }
+  REQUIRE(r.world.objs.size() == 1);
+  CHECK(r.world.only()->macro == "ship_arg_m_fighter_01_a_macro");
+  CHECK(r.world.only()->owner == "x4mp_team_1");
+  r.feed(type_of(P::MsgType::StringTableAdd), strings_payload({{8, P::StringKind::Macro, "ship_arg_s_fighter_01_a_macro"}}));  // late string of a removed ghost: nothing
+  for (int i = 0; i < 120; ++i) {
+    r.now += 16'667;
+    (void)r.core.driver.frame(r.now);
+  }
+  CHECK(r.world.objs.size() == 1);
+}
+
 TEST_CASE("EntityChange: controller, name, owner; EntityDespawn: remove vs hide", "[ghosts][messages]") {
   CoreRig r;
   r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(11, 2, 2, 1, 1, 2, "[MP] Pax"));
