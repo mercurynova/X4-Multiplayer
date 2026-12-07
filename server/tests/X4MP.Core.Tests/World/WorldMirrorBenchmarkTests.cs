@@ -82,29 +82,42 @@ public sealed class WorldMirrorBenchmarkTests(ITestOutputHelper output)
             }
         }
 
-        const int MeasuredCycles = 10;      // 10 s of game time
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        long gen0Before = GC.CollectionCount(0);
+        // GC.GetAllocatedBytesForCurrentThread is quantised by the GC allocation context (8 KB): when another thread's allocation (xunit runs
+        // test classes in parallel) triggers a GC inside a window, this thread's count can jump by one quantum (CI saw exactly 8200 B twice
+        // with "gen0 GCs 1", locally the loop is 40 B). So measure several windows and assert on the minimum: a real per-tick allocation
+        // shows in every window, a foreign GC only in some.
+        const int Windows = 5;
+        const int CyclesPerWindow = 4;      // 4 s of game time per window
+        long minAllocated = long.MaxValue;
         long applied = 0;
+        var windowReport = new List<string>();
         var sw = Stopwatch.StartNew();
-        for (int c = 0; c < MeasuredCycles; c++)
+        for (int w = 0; w < Windows; w++)
         {
-            mirror.ResetClockGuard();
-            foreach (var payload in cycle)
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            long gen0Before = GC.CollectionCount(0);
+            for (int c = 0; c < CyclesPerWindow; c++)
             {
-                applied += mirror.IngestWorldUpdate(payload).Applied;
+                mirror.ResetClockGuard();
+                foreach (var payload in cycle)
+                {
+                    applied += mirror.IngestWorldUpdate(payload).Applied;
+                }
             }
+
+            long windowAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            windowReport.Add($"{windowAllocated} B (gen0 {GC.CollectionCount(0) - gen0Before})");
+            minAllocated = Math.Min(minAllocated, windowAllocated);
         }
 
         sw.Stop();
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        int ticks = MeasuredCycles * TicksPerCycle;
+        int ticks = Windows * CyclesPerWindow * TicksPerCycle;
         double msPerTick = sw.Elapsed.TotalMilliseconds / ticks;
-        output.WriteLine($"20k entities x {ticks} ticks: {msPerTick:F3} ms/tick ({msPerTick / 50 * 100:F1}% of a 50 ms tick), {applied / sw.Elapsed.TotalSeconds / 1e6:F2} M updates/s, allocated {allocated} B, gen0 GCs {GC.CollectionCount(0) - gen0Before}");
+        output.WriteLine($"20k entities x {ticks} ticks: {msPerTick:F3} ms/tick ({msPerTick / 50 * 100:F1}% of a 50 ms tick), {applied / sw.Elapsed.TotalSeconds / 1e6:F2} M updates/s, allocated per window: {string.Join(", ", windowReport)}");
 
         Assert.Equal((long)Entities * ticks, applied);
         Assert.True(observer.SectorChanges > 0, "the benchmark must exercise sector moves");
-        Assert.True(allocated <= 4096, $"steady-state ingestion allocated {allocated} bytes");
+        Assert.True(minAllocated <= 4096, $"steady-state ingestion allocated at least {minAllocated} bytes in every window: {string.Join(", ", windowReport)}");
         Assert.True(msPerTick < 50, $"an ingest pass of {Entities} entities must fit in one 20 Hz tick, took {msPerTick:F2} ms");
     }
 
