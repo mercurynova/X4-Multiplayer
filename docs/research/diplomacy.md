@@ -9,7 +9,7 @@ update. You could use that section to deal with inter faction diplomacy."*
 Sources:
 - Game files in `x4-unpacked/` (X4 9.00 build 611726). Paths below are relative to it unless they
   start with `docs/` or `mod/`.
-- The vendored X4Native SDK (`mod/third_party/x4native/v9.0.0-611726/sdk`).
+- The vendored X4Native SDK (`mod/third_party/x4native/v9.0.0-634655/sdk`).
 - Spike session 1 (`docs/spikes/session-1-results.md`).
 - A web search. Its items are marked **[UNVERIFIED]** because the wiki and patch-note pages
   could not be fetched; only search summaries were read.

@@ -40,7 +40,7 @@ public sealed class SavePatchesReaderTests : IDisposable
     }
 
     private const string Head =
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"x\" date=\"1\"/><game id=\"X4\" version=\"900\" build=\"611726\"/></info>";
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"x\" date=\"1\"/><game id=\"X4\" version=\"900\" build=\"634655\"/></info>";
 
     [Fact]
     public void ReadsEveryPatchWithItsNameAndVersion()

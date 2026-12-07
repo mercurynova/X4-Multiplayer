@@ -39,9 +39,11 @@ public sealed partial class SaveService
         }
 
         // A new begin for the same part of the same checkpoint (a retry after a reconnect) replaces the old upload.
+        var earlier = new List<Task>();
         foreach (var old in _uploads.Values.Where(u => u.Checkpoint == checkpointId && u.Kind == kind).ToArray())
         {
             old.Abort();
+            earlier.Add(old.Finished);
             _uploads.Remove(old.Id);
             _transfers.TryRemove(old.Id, out _);
         }
@@ -67,7 +69,7 @@ public sealed partial class SaveService
         uint id = ++_nextTransferId;
         var upload = new UploadSession(
             id, node.PlayerId, node.Name, connection, checkpointId, kind, shaHex, size, name, begin.GhostsCleaned,
-            part, resume, already, options.ChunkBytes, _time.GetUtcNow());
+            part, resume, already, options.ChunkBytes, _time.GetUtcNow()) { WaitFor = earlier };
         _uploads[id] = upload;
         _transfers[id] = upload;
         _ = RunUploadAsync(upload);
@@ -116,7 +118,9 @@ public sealed partial class SaveService
 
     private async Task RunUploadAsync(UploadSession upload)
     {
-        var outcome = await Task.Run(upload.RunAsync).ConfigureAwait(false);
+        var run = Task.Run(upload.RunAsync);
+        upload.Finished = run; // set before the first await: the next Begin reads it on the actor
+        var outcome = await run.ConfigureAwait(false);
         upload.Dispose();
         try
         {

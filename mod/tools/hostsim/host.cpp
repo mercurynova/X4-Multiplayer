@@ -219,7 +219,7 @@ struct Thunks {
     g_host->money_delta += m;
   }
 
-  // ---- M3 fake universe exports (world.h). Signatures are the X4Native 9.0.0-611726 ones. ----
+  // ---- M3 fake universe exports (world.h). Signatures are the X4Native 9.0.0-634655 ones. ----
   static UniverseID GetPlayerOccupiedShipID() {
     check_thread("GetPlayerOccupiedShipID");
     return g_host->world.occupied();

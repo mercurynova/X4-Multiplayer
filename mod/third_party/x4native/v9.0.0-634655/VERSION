@@ -1,0 +1,65 @@
+X4Native vendored build (SELF-BUILT, NOT an official release)
+============================================================
+tag:          v9.0.0-634655   (X4: Foundations 9.00 hotfix build 634655, Steam build 27093066; version_db build key "900-634655")
+upstream:     https://github.com/eg3r/X4Native   (MIT, see LICENSE)
+built from:   upstream commit 6819c485a2e23c1c2bb959371002c1cd5651e29e  ("Update for v9.00-634655", 2026-12-04)
+status:       Built by us from that commit, NOT an official release. Upstream had published no v9.0.0-634655 release when this was
+              vendored. REPLACE with the official v9.0.0-634655 release when it ships. See PROVENANCE.md.
+vendored:     2026-12-04
+
+Layout:
+  sdk/        headers to compile against (add this directory to the include path)
+  x4native/   the extension folder deployed to <X4>/extensions/x4native/
+  LICENSE     MIT, must ship with any redistribution
+  PROVENANCE.md  how this copy was built and how it differs from v9.0.0-611726
+Files are stored byte-for-byte (mod/third_party/x4native/.gitattributes sets -text), so the hashes below hold.
+Verified by mod/tools/check-packaging.ps1 (hashes, version_db build key).
+
+SHA-256  size  path (relative to this directory)
+d3b1156be092a66bcf0fe4ed5d221bb181e29d12b8faac61491b294e279c6fe5  1061  LICENSE
+5a9b1f38952e94dbae891baed059d3683e9d869e10f3e1e83a10f497353babea  2591  PROVENANCE.md
+ca7e53ad2e31465eeccbe97c4a544fe5603321f6943b16893af3c1b5c3e45d7a  12960  sdk/x4_game_class_ids.inc
+c49a8d48c8d6963f79d7000b1d69c904cebc49f9c1178071f1b4ab6a57979753  175343  sdk/x4_game_func_list.inc
+c6be8df1b4a3f9d1eea229f02346cbf9289f114715e7c29ac43d1921de032ef7  20731  sdk/x4_game_func_table.h
+ca449bfad65e074bfd0fafa478fa1ebed9b82e0464c6180c9ec0826552bfdba9  9009  sdk/x4_game_offsets.h
+6580af5169b6e6ca03029e4c05722c7f37dcd51367554fb519288b6d058462e3  51736  sdk/x4_game_types.h
+67d07db4685acbb91a7962a9642ff66e9d06813646594458e923f30529a9a91e  19474  sdk/x4_internal_func_list.inc
+f1a0c30e91d0ea56e56d78dfbdcfef90dfc90610e173038ced21cb2a9161fc15  59879  sdk/x4_manual_types.h
+274ee19ac61e00c7f41a54bfe29c18e9691ee77cfdff038b9b44bbb694eb0756  304168  sdk/x4_md_events.h
+4f84d14307b161730eedee98a7c637b39c21690f0ab8cf1d4b437a67e1821ad6  5174  sdk/x4n_buildprocessor.h
+08471a18373a330800933e631aab1d1dd3f359a1a8cfe7c4ffc1d02cca91cc7f  3563  sdk/x4n_container.h
+c9dc0959d05569ec684f49e0968e79b39df8ac32f8db006f1f559c30ddf5ec49  6989  sdk/x4n_core.h
+0406c5f2b99f002e08c670a0b48caf6b05f5fd3892e7144c01e5ee692001ba19  10997  sdk/x4n_entity.h
+ca54cf1666837b01ae49fefb839acb8d5d9fd1e1ac4208f5853eade5cc4f844c  4048  sdk/x4n_events.h
+0ab85baabb0edc7a65d8e89bd4c3645ea02a3e8b157dbdfbc639b850ec5fe318  8482  sdk/x4n_faction.h
+2480fe82651f0818858d3e242d8d1581e86cd8d04a18da6116db51e0d28a30d3  5504  sdk/x4n_galaxy.h
+ea09e4f2cd4ad507b49544e6b8ae7521122e4cacdd3c030b005ee91c6cf4b4fc  9604  sdk/x4n_hooks.h
+11f64f966a78ba81a68e0d6d5b4a83c5b585655292287f57f337145a9b505ded  10401  sdk/x4n_log.h
+ac2750752b8159a9f6969dd040371e2315f30f25a8dba744f12921185e87fc74  1884  sdk/x4n_math.h
+789a9f85c4daf21f931901abf5074241d80d4730541b62b599c0c770cac89a4a  1667  sdk/x4n_memory.h
+adf2715297041929bb472862688ba19984bc4834d450809d151bf3075716bfa0  5691  sdk/x4n_module.h
+f22e8f53a36a6c6d2fa8a4ba230347a654236cd4190201c80b0509e170aa5182  5879  sdk/x4n_plans.h
+2138ce3374b4b299de1b4c9afa636d8db2003b5cf22568403463d533828bab63  6546  sdk/x4n_resources.h
+4d7edfe41e816de1a02883fc83c312160d265f8281a00bc17f4d3d732749c053  2307  sdk/x4n_rooms.h
+556fa65a8f4a2814c5580883f5b23bf4ceefc81900c344b203bd962d70f5756e  6683  sdk/x4n_save.h
+7eb6eb2ba5bf0392a09f7f4b216164fb2501085c65619a400ee8a3eceb7e24cd  2633  sdk/x4n_sector.h
+d8079af2b4d6bb142dbced743f1c19aef5301f8225e23f6a4bcdc69278cf554f  5394  sdk/x4n_settings.h
+7755ee501c4eb8ccf3fc6c590766685b2cb81b044595ce382e2251c8d3fdf6c1  17340  sdk/x4n_ship.h
+9af7f7e13401af76f4b06c2c56f5cebe666401388b0b311723d6baa78c1e81cc  3355  sdk/x4n_stash.h
+aa2d7695a7e61f33156138452afe30266b877ac76b989f0612e306e169c2502f  11799  sdk/x4n_station.h
+2033760020286bf392904852b51cd5fb500137c98e8022145bbf5ef655547daf  8547  sdk/x4n_visibility.h
+302bea1048eea53dd8ecae84625b7ef6dcff79e8ab48d6a6fceabc55c46a5485  2487  sdk/x4n_ware.h
+0c4f67efc9026c1cfa6444db41da5f554a0cb8b72a85725447addf3a76583117  3848  sdk/x4native.h
+06bacddf9e740f2f63f53b592fba041dd22e631a75a9bd9bbbd608bd1530fa63  16109  sdk/x4native_extension.h
+3016670c66ccde51b16f226273d10436cc606326584753135c74181b147faf54  437  x4native/content.xml
+887e2e59503022c9d857d1deac17b3e72ceedd15ab1c6d4f5aecec4b3be08076  2476  x4native/md/x4native_main.xml
+d6c7cb19b7bbdd4eb48993720bee9cbfc41634c2b970a6ea4e22b401e801ca40  155126  x4native/native/version_db/func_history.json
+cda1dd7f9a29fb8fca32c51a6a774115c1331293fa8c7e2cebaccb3355f08622  34808  x4native/native/version_db/internal_functions.json
+aaccc33e64b0d2d135143dcf667fe4b98f661c6219c5981ed0a6317f3458c18f  59151  x4native/native/version_db/type_changes.json
+9083a2030944f988239506cacb6e426dd2322b3f85c6ff73154193f22fea092f  293888  x4native/native/x4native_64.dll
+0de6e39233a3c45e9767bea1d901f6b30a6b70b58e9ad0c3e5a1227b5e6a80ae  1210880  x4native/native/x4native_core.dll
+f953c806cc4561044d761d169f5a2af1a835f6e6eade551691837a20b319d409  279  x4native/t/0001-L044.xml
+df00172a0fcf499323986d5f710e49bcfc51480771553b24a2f0d92aa8149ec7  523  x4native/ui.xml
+6d2d48c9c1be430f0496b3020616a55ba5e66421fa8ad7718f3d4bf745426dec  3625  x4native/ui/x4n_game_data.lua
+73c34e6681eda35e35b545d00da40d956e5a965dde1538ec47120c5dba2dc01e  8808  x4native/ui/x4n_settings_menu.lua
+bed8d67ebc3a3268a56bbd4365b0317466a7ec62649b6c403563202d8146a954  19383  x4native/ui/x4native.lua

@@ -76,14 +76,14 @@ folder still can't be deleted, use the long-path form:
 `Remove-Item -LiteralPath "\\?\C:\full\path" -Recurse -Force`.
 
 **X4Native** (eg3r, MIT) is **vendored in the repo** at the pinned release
-`v9.0.0-611726` (see `mod-design.md`). Don't install it separately. Its `version_db/`
+`v9.0.0-634655` (see `mod-design.md`). Until upstream publishes that release the vendored copy is **self-built** from X4Native commit `6819c485a2` (see `mod/third_party/x4native/v9.0.0-634655/PROVENANCE.md`). Don't install it separately. Its `version_db/`
 folder must ship with the mod, or the MD hooks silently do nothing.
 
 ## 5. Game machine (anyone running X4 with the mod)
 
 | Requirement | Value | Notes |
 |---|---|---|
-| X4: Foundations | **9.00, build 611726** exactly | The mod refuses to connect on any other build (ADR pinned build). **Turn off Steam auto-update** for X4, or a patch will break the mod until we re-pin. |
+| X4: Foundations | **9.00, build 634655** exactly | The mod refuses to connect on any other build (ADR pinned build). **Turn off Steam auto-update** for X4, or a patch will break the mod until we re-pin. |
 | DLCs | The same set on every machine in a session | Dev machine has: Split Vendetta (`ego_dlc_split`), Cradle of Humanity (`ego_dlc_terran`), Tides of Avarice (`ego_dlc_pirate`), Kingdom End (`ego_dlc_boron`), Timelines (`ego_dlc_timelines`), Hyperion Pack (`ego_dlc_mini_01`), Envoy Pack (`ego_dlc_mini_02`). The handshake compares the extension list. |
 | Protected UI mode | **OFF** | Settings → Extensions. Without this, X4Native's Lua can't load the DLL. |
 | VC++ 2015–2022 x64 redistributable | installed | `winget install Microsoft.VCRedist.2015+.x64` (the mod DLL may link statically; X4Native needs it) |
@@ -152,7 +152,7 @@ two-instance checks (needed from the M3 exit; not before M2 ends).
   copy on sale. The handshake hash covers **enabled** DLCs only, so a base-game-only second
   copy can join a session if the other player disables their DLCs in Extensions for that
   session (verify in a spike). A GOG copy is a separate build: check that X4Native and our
-  pinned build (9.00 / 611726) support it before buying.
+  pinned build (9.00 / 634655) support it before buying.
 
 ## 6. Local-only folders (not in git): regenerate on each machine
 

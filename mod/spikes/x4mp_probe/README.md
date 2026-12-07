@@ -93,7 +93,7 @@ never removed; the guard is re-collected right before every removal). Spawned ob
 | `s13_stop`, `s13_status` | - | abort the active block / show the active block and registry size |
 
 Log lines: `[X4MP-PROBE] t=.. tid=.. s13 <S13.n> block=<name> <PASS|FAIL|INFO|WARN|REFUSED> key=value ...`. Missing native functions log
-`FAIL MISSING native function=<name>` once and the block carries on or ends. All functions below exist in the vendored 9.00-611726 table.
+`FAIL MISSING native function=<name>` once and the block carries on or ends. All functions below exist in the vendored 9.00-634655 table.
 
 Config keys (all optional, ints in metres/seconds): `scratch_slot` (""), `ghost_macro_s` (`ship_arg_s_fighter_01_a_macro`), `ghost_macro_m`
 (`ship_arg_m_bomber_01_a_macro`), `ghost_faction` (`x4mp_team_2`), `ghost_fallback_faction` (`ownerless`), `takeover_macro`, `xsector_name`,

@@ -73,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File tools\session3\install.ps1 -RemoveTestE
 ```
 
 `install.ps1` checks that `x4mp_probe` and `x4mp_spike` are neither installed nor enabled, offers to remove them (it asks `yes/no` for each), then runs
-`mod\tools\deploy.ps1`: it **replaces** `x4native` with the version in this repo (v9.0.0-611726) and installs `x4mp` into `<X4 install>\extensions\`; nothing
+`mod\tools\deploy.ps1`: it **replaces** `x4native` with the version in this repo (v9.0.0-634655) and installs `x4mp` into `<X4 install>\extensions\`; nothing
 else is touched. Try `-WhatIf` first. Then in X4 > Settings > Extensions: **Protected UI Mode: Off**, **x4native** and **X4 Multiplayer** enabled, the two test
 extensions gone. (Your saves keep working; settings files of the probe in `Documents\Egosoft\X4\x4mp\` are ignored.)
 

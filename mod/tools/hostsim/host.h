@@ -1,4 +1,4 @@
-// hostsim: a fake X4Native host. Implements the X4NativeAPI contract (x4native_extension.h, X4Native v9.0.0-611726)
+// hostsim: a fake X4Native host. Implements the X4NativeAPI contract (x4native_extension.h, X4Native v9.0.0-634655)
 // well enough to run a real extension DLL without X4: events (subscribe / raise, the Lua->native bridge), the Lua
 // event capture (raise_lua_event), a stash that lives in host memory (so it survives shutdown + FreeLibrary +
 // reload, like the proxy-DLL-pinned stash in the game), settings, logging, and a zeroed X4GameFunctions table with
@@ -42,7 +42,7 @@ class Host {
   // ---- configuration (script `set`), read by the fakes -------------------------------------------------------
   std::string game_version = "9.00";
   std::string x4native_version = "9.0.0-hostsim";
-  std::string build_suffix = "611726";  // GetBuildVersionSuffix(): the mod takes the longest 5+ digit run as the build number
+  std::string build_suffix = "634655";  // GetBuildVersionSuffix(): the mod takes the longest 5+ digit run as the build number
   int game_types_build = 900;
   std::filesystem::path save_dir;  // GetSaveFolderPath() (a temp dir by default, with a trailing separator)
   std::atomic<bool> paused{false};

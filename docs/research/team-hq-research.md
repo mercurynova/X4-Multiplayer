@@ -12,7 +12,7 @@ Sources:
   start with `docs/` or `mod/`. Extra files for this research were extracted with
   `tools/x4cat_extract.py` (all of `md/`, `libraries/`, DLC `md/` + `libraries/`, the detail-monitor
   and interact-menu Lua, and the PHQ station/research-module macros).
-- The vendored X4Native SDK (`mod/third_party/x4native/v9.0.0-611726/sdk`).
+- The vendored X4Native SDK (`mod/third_party/x4native/v9.0.0-634655/sdk`).
 - Spike session 1 (`docs/spikes/session-1-results.md`).
 - Web: the Egosoft wiki pages
   [Blueprints](https://wiki.egosoft.com/X4%20Foundations%20Wiki/Manual%20and%20Guides/Objects%20in%20the%20Game%20Universe/Blueprints/)

@@ -110,7 +110,7 @@ public sealed record NetOptions
 
     /// <summary>Game builds the server accepts. Always enforced; equality with the authority is additionally enforced.</summary>
     [Setting("Accepted game builds")]
-    public List<string> SupportedGameBuilds { get; set; } = ["900-611726"];
+    public List<string> SupportedGameBuilds { get; set; } = ["900-634655"];
 
     /// <summary>If set, every node's <c>mod_version</c> must equal this; otherwise it must equal the authority's.</summary>
     [Setting("Required mod version (empty = same as the authority)", MaxLength = 64)]

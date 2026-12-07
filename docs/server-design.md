@@ -360,7 +360,7 @@ Detached ─(ClientHello w/ resume_token)─▶ InGame (baselines reset)   |  gr
   identity token, HMAC `auth_proof` (never the password), capability flags, and an optional resume token.
 - **Version negotiation**: protocol major must match; the session uses the lower minor;
   otherwise `Disconnect(ProtocolMismatch)`. The game build must be in
-  `SupportedGameBuilds` (pinned `900-611726`) and equal the authority's, and the mod build
+  `SupportedGameBuilds` (pinned `900-634655`) and equal the authority's, and the mod build
   must equal the authority's; violations are always rejected (ADR-004).
 - **Identity**: the mod generates a random 256-bit `playerKey` once and stores it in its
   config file. The server stores `SHA-256(playerKey)` in `players`. A name stays bound to
@@ -1770,7 +1770,7 @@ Data comes from the `dashboard` topic (1 Hz), `PlayerChanged` (immediate), and e
 │ │ Eve    │ ○      │ 192.168.1.40  │ 2h 03m   │ 3 days ago │ BAN  │ [Unban]         │ │
 │ └────────┴────────┴───────────────┴──────────┴────────────┴──────┴─────────────────┘ │
 ├ Player: Bob ─────────────────────────────────────────────────────────────────────────┤
-│ Role client · Mod 0.3.1 · Game 9.00 (611726) · Connected 00:52:10 · TCP+UDP          │
+│ Role client · Mod 0.3.1 · Game 9.00 (634655) · Connected 00:52:10 · TCP+UDP          │
 │ Ship: Nemesis Vanguard (#1272361) · The Reach · pos (12.1, 0.3, -4.8) km · 312 m/s   │
 │ Interest: T0 214 ents · T1 1,830 · T2 3 sectors · budget use 71%                     │
 │ ┌RTT/jitter────────────┐ ┌Bandwidth in/out──────┐ ┌FPS──────────────┐               │

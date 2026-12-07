@@ -227,7 +227,7 @@ Keys in the API are `Section.Name`, for example `Net.MaxPlayers`, `Economy.Start
 
 | Section (`X4MP:...`) | What it holds | Notable keys |
 |---|---|---|
-| `Net` | Game listener, limits, identity. **All Boot.** | `ServerName`, `MaxPlayers` (8), `JoinPassword`, `AdminPassword` (in-game admin), `NodeTcpEndpoint`, `UdpPort`, `MaxConnectionsPerIp` (4), `ResumeGraceSeconds` (60), `SupportedGameBuilds` (`900-611726`), `RequiredModVersion`, `ModBuildStrict`, `ExtensionsMismatchIsWarning`, handshake/violation/ban limits |
+| `Net` | Game listener, limits, identity. **All Boot.** | `ServerName`, `MaxPlayers` (8), `JoinPassword`, `AdminPassword` (in-game admin), `NodeTcpEndpoint`, `UdpPort`, `MaxConnectionsPerIp` (4), `ResumeGraceSeconds` (60), `SupportedGameBuilds` (`900-634655`), `RequiredModVersion`, `ModBuildStrict`, `ExtensionsMismatchIsWarning`, handshake/violation/ban limits |
 | `Session` | Session name, timers | `SessionName`, `AuthorityGraceSeconds` (600, range 5-3600), `HeartbeatTimeoutMs` |
 | `Teams` | Team rules | `JoinMode` Auto/Lobby/AdminAssign, `AutoAssign`, `MaxTeams`, `DefaultRelation`, `AssetPolicy`, `AllowSelfTeamChange` |
 | `Economy` | Wallets, trades, loans | `CreditMode`, `StartingCredits`, `DonateScope`, `TradeScope`, `LoanScope`, `TeamPoolEnabled` |
@@ -331,7 +331,7 @@ and not managed by the server.
 | `429 RateLimited` / `AccountLocked` on login | Wait for `Retry-After` (<= 60 s; 5 min for a locked user) or restart the server to clear the in-memory throttle. Scripts: use an API token, not repeated logins. |
 | `403` on every call after first login | You still must change the initial password (`mustChangePassword: true`). |
 | `400 CsrfHeaderMissing` | Send `X-X4MP: 1` on POST/PUT/PATCH/DELETE (the GUI does). |
-| Player rejected, "build mismatch" (`GameVersionMismatch`) | The game build must be in `Net.SupportedGameBuilds` (`900-611726`) **and** equal the authority's. |
+| Player rejected, "build mismatch" (`GameVersionMismatch`) | The game build must be in `Net.SupportedGameBuilds` (`900-634655`) **and** equal the authority's. |
 | Player rejected, "mod version" (`ModVersionMismatch`) | Everyone needs the same X4MP mod version as the authority (or `Net.RequiredModVersion`); `ModBuildStrict` also compares the mod build. |
 | Player rejected, "extensions" (`ExtensionsMismatch`) | Third-party mod list differs; fix the mods or set `ExtensionsMismatchIsWarning=true` to only log it. |
 | `SessionFull` | `Net.MaxPlayers` reached (default 8, Boot: restart to change). Kick someone or raise it. |

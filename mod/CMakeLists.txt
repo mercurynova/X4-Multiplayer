@@ -13,10 +13,10 @@ project(x4mp_mod VERSION 0.1.0 LANGUAGES CXX)
 
 option(X4MP_TESTS "Build the Catch2 unit tests and register the guard scripts with CTest" ON)
 
-set(X4N_TAG "v9.0.0-611726")
+set(X4N_TAG "v9.0.0-634655")
 set(X4N_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/x4native/${X4N_TAG}")
 set(X4N_SDK_DIR "${X4N_DIR}/sdk")
-set(X4MP_GAME_BUILD_PIN "900-611726" CACHE STRING "Supported X4 build (game version + build number); must match the vendored version_db")
+set(X4MP_GAME_BUILD_PIN "900-634655" CACHE STRING "Supported X4 build (game version + build number); must match the vendored version_db")
 
 if(NOT EXISTS "${X4N_SDK_DIR}/x4native_extension.h")
   message(FATAL_ERROR "Vendored X4Native SDK not found at ${X4N_SDK_DIR}")

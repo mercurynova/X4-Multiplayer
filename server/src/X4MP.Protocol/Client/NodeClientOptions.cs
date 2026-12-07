@@ -21,7 +21,7 @@ public sealed record NodeClientOptions
     public string ModVersion { get; init; } = "0.1.0";
     public string ModBuild { get; init; } = "fakenode";
     public string GameVersion { get; init; } = "9.00";
-    public string GameBuild { get; init; } = "900-611726";
+    public string GameBuild { get; init; } = "900-634655";
     public string X4NativeVersion { get; init; } = "fakenode";
     public string Platform { get; init; } = "win64";
 

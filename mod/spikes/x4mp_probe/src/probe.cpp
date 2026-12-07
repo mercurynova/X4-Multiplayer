@@ -145,7 +145,7 @@ class X4Stash final : public sess::IStash {
     std::lock_guard lk(m_);
     const std::string k(key);
     std::uint32_t n = 0;
-    const void* p = x4n::stash::get(k.c_str(), &n);
+    const void* p = x4n::stash::get_raw(k.c_str(), &n);
     if (!p) return std::nullopt;
     return std::string(static_cast<const char*>(p), n);
   }

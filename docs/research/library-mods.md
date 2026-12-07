@@ -430,7 +430,7 @@ No install step is added, because neither mod is required. Proposed edits:
 
 - bvbohnen/x4-projects @ `ba199a4`: `LICENSE`; `extensions/sn_mod_support_apis/{content.xml, ui.xml, Readme.md, change_log.md, documentation/*.md, ui/lua_loader.lua, ui/library.lua, ui/simple_menu/options_menu.lua, ui/simple_menu/tables.lua, ui/chat_window/interface.lua, ui/hotkey/interface.lua, ui/c_library/winpipe.lua, md/lua_loader.xml, md/hotkey_api.xml}`; issues #29, #33, #34.
 - kuertee/x4-mod-ui-extensions @ `e3d419e`: `content.xml`, `ui.xml`, `README.md`, `subst_01.cat`, `dev-make-cat-file.bat`, `ui/addons/ego_gameoptions/gameoptions.xpl`, `ui/addons/ego_detailmonitor/menu_toplevel.xpl`, `ui/addons/ego_detailmonitorhelper/helper.xpl`; issues #21, #47.
-- eg3r/X4Native: vendored `mod/third_party/x4native/v9.0.0-611726/x4native/ui/x4n_settings_menu.lua:45-62, 225-245`; `docs/EXTENSION_GUIDE.md:619` (main branch).
+- eg3r/X4Native: vendored `mod/third_party/x4native/v9.0.0-634655/x4native/ui/x4n_settings_menu.lua:45-62, 225-245`; `docs/EXTENSION_GUIDE.md:619` (main branch).
 - Steam Workshop pages (fetched 2026-10-01): https://steamcommunity.com/sharedfiles/filedetails/?id=2042901274, https://steamcommunity.com/sharedfiles/filedetails/?id=3514258146, https://steamcommunity.com/sharedfiles/filedetails/?id=3477279743.
 - Nexus (via search results only): https://www.nexusmods.com/x4foundations/mods/503, https://www.nexusmods.com/x4foundations/mods/552, https://www.nexusmods.com/x4foundations/mods/2373.
 - Dependent-mod examples: radlinsky/x4-gunnery-control (`content.xml:4-11`, `DEVELOPMENT.md:964-981`), runekn/x4-reactive-docking (`content.xml`, `ui/ui_initializer.lua:4-12`), mbleichner/x4-warehouse-fleets (`content.xml`), DeadAirRT/deadair_scripts (`content.xml`).

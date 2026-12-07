@@ -40,7 +40,7 @@ public sealed class SaveSnifferTests
     }
 
     private const string Head =
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"quick\" date=\"1700000000\"/><game id=\"x4\" version=\"900\" build=\"611726\"/>" +
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"quick\" date=\"1700000000\"/><game id=\"x4\" version=\"900\" build=\"634655\"/>" +
         "<player name=\"Jack\" location=\"cluster_01\" money=\"123456700\"/></info><universe>";
 
     [Fact]

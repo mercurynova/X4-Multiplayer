@@ -53,7 +53,7 @@ struct Args {
   std::string key_hex;
   std::string key_file;
   std::string save_dir;
-  std::string game_build = "900-611726";
+  std::string game_build = "900-634655";
   std::string mod_version = "0.1.0";
   std::vector<std::string> extensions;
   int ping_seconds = 3;

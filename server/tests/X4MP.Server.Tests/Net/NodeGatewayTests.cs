@@ -34,7 +34,7 @@ public class NodeGatewayTests
         Assert.Equal("Test Server", server.ServerName);
         Assert.Equal(32, server.Nonce.Count);
         Assert.Equal(AuthMethod.None, server.Auth);
-        Assert.Equal(["900-611726"], server.SupportedGameBuilds);
+        Assert.Equal(["900-634655"], server.SupportedGameBuilds);
         Assert.Equal(SessionPhase.Idle, server.Phase);
         Assert.Empty(server.RequiredGameBuild);
 
@@ -209,7 +209,7 @@ public class NodeGatewayTests
         var (_, reply) = await new TestNode("Alice") { GameBuild = "900-123456" }.JoinAsync(client);
         var d = TestNode.AsDisconnect(reply);
         Assert.Equal(DisconnectCode.GameVersionMismatch, d.Code);
-        Assert.Equal("900-611726", d.Expected);
+        Assert.Equal("900-634655", d.Expected);
     }
 
     /// <summary>A gateway whose first admitted node is the session authority (as the SessionActor will arrange).</summary>
@@ -229,17 +229,17 @@ public class NodeGatewayTests
     [Fact]
     public async Task GameBuildMustEqualTheAuthoritysEvenWhenSupported()
     {
-        var options = new NetOptions { SupportedGameBuilds = ["900-611726", "900-700000"] };
+        var options = new NetOptions { SupportedGameBuilds = ["900-634655", "900-700000"] };
         var (net, authority) = await WithAuthorityAsync(options);
         await using var _ = net;
         await using var __ = authority;
 
         await using var client = await net.ConnectAsync(IPAddress.Parse("10.0.0.5"));
         var (server, reply) = await new TestNode("Alice") { GameBuild = "900-700000" }.JoinAsync(client);
-        Assert.Equal("900-611726", server.RequiredGameBuild); // ServerHello announces the authority's build
+        Assert.Equal("900-634655", server.RequiredGameBuild); // ServerHello announces the authority's build
         var d = TestNode.AsDisconnect(reply);
         Assert.Equal(DisconnectCode.GameVersionMismatch, d.Code);
-        Assert.Equal("900-611726", d.Expected);
+        Assert.Equal("900-634655", d.Expected);
     }
 
     [Fact]
