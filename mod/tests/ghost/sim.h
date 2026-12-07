@@ -156,6 +156,9 @@ struct SimOptions {
   double frame_hz = 60.0;
   InterpolatorConfig cfg{};
   std::uint64_t base_us = 1'000'000;  // server time of track t = 0
+  // Client frame stalls (a loaded CI runner, a save): at each stall_at_s[i] the render loop freezes for stall_len_s, then resumes at the later clock.
+  std::vector<double> stall_at_s{};
+  double stall_len_s = 0.0;
 };
 
 inline SimResult run_track(const Track& track, const NetModel& net, const SimOptions& opt = {}) {
@@ -239,7 +242,13 @@ inline SimResult run_track(const Track& track, const NetModel& net, const SimOpt
     a.held_frames += r.held_frames;
     a.early_frames += r.early_frames;
   };
+  std::size_t next_stall = 0;
   for (std::int64_t now = static_cast<std::int64_t>(opt.base_us); now < end_us; now += frame_us) {
+    if (next_stall < opt.stall_at_s.size() &&
+        now >= static_cast<std::int64_t>(opt.base_us) + static_cast<std::int64_t>(opt.stall_at_s[next_stall] * 1e6)) {
+      now += static_cast<std::int64_t>(opt.stall_len_s * 1e6);
+      ++next_stall;
+    }
     while (next_msg < msgs.size() && msgs[next_msg].arrival_us <= now) {
       const Msg& m = msgs[next_msg++];
       (void)set.ingest(m.server_time_us, wire::ByteSpan(m.bytes.data(), m.len), 1, m.arrival_us);

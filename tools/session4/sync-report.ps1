@@ -25,6 +25,11 @@
 .PARAMETER Strict  Exit 1 when a check FAILs (CI uses this on the hostsim logs).
 .PARAMETER WarmupWindows  [sync] windows skipped per ghost before judging (default 2).
 .PARAMETER MinFrames  A [sync] window needs at least this many rendered frames to count (default 60, about 1 s).
+.PARAMETER MaxStalledShare  WARN when more than this share of a ghost's post-warm-up windows are stalled (default 0.25): stalls are then the problem, not noise.
+.PARAMETER MinJudgedWindows  WARN when fewer windows than this remain judged for a ghost (default 3); FAIL when stalled windows exist and none is left to judge.
+.PARAMETER StallFrameRatio  A window with fewer frames than this fraction of the ghost's median window is a stalled client (a loaded CI runner, a save) and is not judged
+  for path error (default 0.9; 0 = judge every window). CI run 47418380535 (HostSimM3, 4th flake): the windows with 22-37 m p95 on all ghosts at once were
+  exactly the ones with 147-216 frames instead of ~292, with extrap/held/early all 0; the full windows had 2 m. It is a hitch of the viewer, not path error.
 .PARAMETER MaxModP95Ms, MaxKBps, MaxLogRate, MaxErrP95, MaxSteadyP95, MaxLatP95  The limits above (CI relaxes the timing ones on slow runners).
 .PARAMETER UserId  The numeric folder under Documents\Egosoft\X4 (only used to find the default log; the log is in the X4MP config folder).
 #>
@@ -36,6 +41,9 @@ param(
     [switch]$Strict,
     [int]$WarmupWindows = 2,
     [int]$MinFrames = 60,
+    [double]$StallFrameRatio = 0.9,
+    [double]$MaxStalledShare = 0.25,
+    [int]$MinJudgedWindows = 3,
     [double]$MaxModP95Ms = 0.2,
     [double]$MaxKBps = 20,
     [double]$MaxLogRate = 10,
@@ -160,9 +168,15 @@ $steadyMed = New-Object System.Collections.Generic.List[double]; $steadyWorst = 
 $latMed = New-Object System.Collections.Generic.List[double];    $latWorst = New-Object System.Collections.Generic.List[double]
 foreach ($who in ($windows.Keys | Sort-Object)) {
     $all = $windows[$who].ToArray()
-    $judged = @($all | Select-Object -Skip $WarmupWindows | Where-Object { $_.Frames -ge $MinFrames })
+    $afterWarmup = @($all | Select-Object -Skip $WarmupWindows | Where-Object { $_.Frames -ge $MinFrames })
+    $medFrames = if ($afterWarmup.Count) { Percentile ([double[]]@($afterWarmup | ForEach-Object { $_.Frames })) 0.5 } else { 0 }
+    $judged = @($afterWarmup | Where-Object { $_.Frames -ge $StallFrameRatio * $medFrames })
+    $stalledWins = @($afterWarmup | Where-Object { $_.Frames -lt $StallFrameRatio * $medFrames })
+    $stalled = $stalledWins.Count
+    $stalledWorst = if ($stalled) { ($stalledWins | Measure-Object -Property P95 -Maximum).Maximum } else { [double]::NaN }
+    $stalledShare = if ($afterWarmup.Count) { $stalled / $afterWarmup.Count } else { 0 }
     $moving = @($judged | Where-Object { $_.Speed -ge 1 })      # a parked ship has no meaningful display latency (its newest sample just gets old)
-    $row = [pscustomobject]@{ Player = $who; Windows = $all.Count; Judged = $judged.Count; ErrMed = [double]::NaN; ErrWorst = [double]::NaN; SteadyMed = [double]::NaN; SteadyWorst = [double]::NaN
+    $row = [pscustomobject]@{ Player = $who; Windows = $all.Count; Judged = $judged.Count; Stalled = $stalled; StalledWorst = $stalledWorst; StalledShare = $stalledShare; AfterWarmup = $afterWarmup.Count; ErrMed = [double]::NaN; ErrWorst = [double]::NaN; SteadyMed = [double]::NaN; SteadyWorst = [double]::NaN
         ErrMax = [double]::NaN; LatMed = [double]::NaN; LatWorst = [double]::NaN; SpeedMax = [double]::NaN }
     if ($judged.Count -gt 0) {
         $p = [double[]]@($judged | ForEach-Object { $_.P95 }); $s = [double[]]@($judged | ForEach-Object { $_.Steady })
@@ -181,7 +195,7 @@ foreach ($who in ($windows.Keys | Sort-Object)) {
 }
 if ($ghostRows.Count -gt 0) {
     Write-Host 'Ghosts ([sync] windows after warm-up, median (worst) per ghost; this log is the viewer; latency of parked ghosts is not judged):'
-    $ghostRows | Format-Table @{ n = 'Player'; e = { $_.Player } }, @{ n = 'windows'; e = { $_.Windows } }, @{ n = 'judged'; e = { $_.Judged } },
+    $ghostRows | Format-Table @{ n = 'Player'; e = { $_.Player } }, @{ n = 'windows'; e = { $_.Windows } }, @{ n = 'judged'; e = { $_.Judged } }, @{ n = 'stalled (worst p95 m)'; e = { if ($_.Stalled) { "$($_.Stalled) ($(Fmt $_.StalledWorst))" } else { '0' } } },
         @{ n = 'err p95 m'; e = { (Fmt $_.ErrMed) + ' (' + (Fmt $_.ErrWorst) + ')' } }, @{ n = 'steady p95 m'; e = { (Fmt $_.SteadyMed) + ' (' + (Fmt $_.SteadyWorst) + ')' } },
         @{ n = 'err max m'; e = { Fmt $_.ErrMax } }, @{ n = 'lat p95 ms'; e = { (Fmt $_.LatMed '0') + ' (' + (Fmt $_.LatWorst '0') + ')' } }, @{ n = 'speed max'; e = { Fmt $_.SpeedMax '0' } } -AutoSize | Out-String | Write-Host
 }
@@ -195,6 +209,15 @@ function Judge2([string]$what, [double]$typical, [double]$worst, [string]$op, [d
     $inside = { param($v) if ($op -eq '<') { $v -lt $limit } else { $v -le $limit } }
     $res = if (-not (& $inside $typical)) { 'FAIL' } elseif (-not (& $inside $worst)) { 'WARN' } else { 'PASS' }
     $results.Add([pscustomobject]@{ Check = $what; Value = ((Fmt $typical) + ' (worst ' + (Fmt $worst) + ')'); Limit = "$op $limit $unit"; Result = $res; Note = $note })
+}
+# Stalled windows are not judged for path error (a viewer hitch), but they must not hide a run where stalls are the problem.
+$stallBad = @($ghostRows | Where-Object { $_.Stalled -gt 0 -and ($_.StalledShare -gt $MaxStalledShare -or $_.Judged -lt $MinJudgedWindows) })
+$stallAny = @($ghostRows | Where-Object { $_.Stalled -gt 0 })
+if ($stallAny.Count) {
+    $nStalled = ($stallAny | Measure-Object -Property Stalled -Sum).Sum
+    $worstStalled = ($stallAny | Measure-Object -Property StalledWorst -Maximum).Maximum
+    $res = if (@($stallAny | Where-Object { $_.Judged -eq 0 }).Count) { 'FAIL' } elseif ($stallBad.Count) { 'WARN' } else { 'PASS' }
+    $results.Add([pscustomobject]@{ Check = 'stalled client windows (frames < ' + $StallFrameRatio + ' x median), not judged for path error'; Value = "$nStalled windows over $($stallAny.Count) ghost(s), worst path error p95 in them $(Fmt $worstStalled) m"; Limit = "<= $([int]($MaxStalledShare * 100)) % of windows, >= $MinJudgedWindows judged"; Result = $res; Note = 'a hitch of the viewer (loaded machine, save); its error stays visible here' })
 }
 Judge2 'path error p95, all speeds (worst ghost, median window)' (MaxOf $errMed) (MaxOf $errWorst) '<' $MaxErrP95 'm' 'Q3: below 500 m/s'
 Judge2 'path error p95, steady flight < 300 m/s (worst ghost, median window)' (MaxOf $steadyMed) (MaxOf $steadyWorst) '<' $MaxSteadyP95 'm' 'Q3'

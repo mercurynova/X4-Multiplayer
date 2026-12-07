@@ -70,3 +70,19 @@ TEST_CASE("early frames are counted and printed at the end of the [sync] line", 
   CHECK(line.find("held=0 early=3") != std::string::npos);
   CHECK(line.rfind("early=3") == line.size() - 7);
 }
+
+// A client frame stall (a loaded CI runner, a save, a window drag) is not a path error of the interpolator: after 1.5 s freezes of the render loop on a
+// 3 km turn at 265 m/s the displayed pose still matches the track. (HostSimM3 sync-report flake, 4th occurrence 2026-12-04: the windows with 22-37 m
+// p95 were the ones where the client rendered 147-216 instead of ~292 frames; the interpolator is clean here, so sync-report.ps1 now skips such windows.)
+TEST_CASE("a client frame stall leaves no path error in the interpolator", "[ghost][stall]") {
+  NetModel net;
+  net.base_ms = 15;
+  SimOptions opt;
+  opt.duration_s = 30.0;
+  opt.stall_at_s = {8.0, 14.0, 20.0};
+  opt.stall_len_s = 1.5;
+  const SimResult r = run_track(circle_track(3000, 265), net, opt);
+  print("stall 1.5 s x3", r);
+  CHECK(r.true_render_max < 3.0);
+  CHECK(r.report.err_max < 3.0);
+}
