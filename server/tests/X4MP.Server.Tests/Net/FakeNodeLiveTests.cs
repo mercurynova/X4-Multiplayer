@@ -1,3 +1,4 @@
+using X4MP.Proto;
 using X4MP.Core.Net;
 using X4MP.FakeNode;
 
@@ -125,6 +126,24 @@ public class FakeNodeLiveTests
         Assert.Contains("handshake timed out (attempt 1 of 3), reconnecting", text);
         Assert.Contains("welcome:", text);
         Assert.Contains("errors=0", text);
+    }
+
+    [Fact]
+    public void TheHandshakeRetryIsJitteredDeterministicallyAndOnlyRetriesWhatARetryCanFix()
+    {
+        Assert.True(LiveRunner.IsRetryableHandshake(DisconnectCode.HandshakeTimeout, afterTimeout: false));
+        Assert.False(LiveRunner.IsRetryableHandshake(DisconnectCode.RateLimited, afterTimeout: false));
+        Assert.False(LiveRunner.IsRetryableHandshake(DisconnectCode.NameTaken, afterTimeout: false));
+        Assert.True(LiveRunner.IsRetryableHandshake(DisconnectCode.RateLimited, afterTimeout: true));
+        Assert.True(LiveRunner.IsRetryableHandshake(DisconnectCode.NameTaken, afterTimeout: true));
+        Assert.False(LiveRunner.IsRetryableHandshake(DisconnectCode.AuthFailed, afterTimeout: true));
+        Assert.False(LiveRunner.IsRetryableHandshake(DisconnectCode.GameVersionMismatch, afterTimeout: true));
+
+        var a = LiveRunner.RetryDelay(1, "Bot01", 1);
+        Assert.Equal(a, LiveRunner.RetryDelay(1, "Bot01", 1));
+        var all = Enumerable.Range(1, 20).Select(i => LiveRunner.RetryDelay(1, $"Bot{i:00}", 1)).ToArray();
+        Assert.All(all, d => Assert.InRange(d.TotalMilliseconds, 250, 1000));
+        Assert.True(all.Distinct().Count() > 1, "the bots do not all reconnect at the same instant");
     }
 
     [Fact]

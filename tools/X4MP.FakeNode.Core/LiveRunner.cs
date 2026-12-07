@@ -686,12 +686,27 @@ public static partial class LiveRunner
             {
                 return await TcpNodeClient.ConnectAsync(o.Host, o.Port, options, ct).ConfigureAwait(false);
             }
-            catch (HandshakeRejectedException timeout) when (timeout.Code == DisconnectCode.HandshakeTimeout && attempt < HandshakeAttempts && !ct.IsCancellationRequested)
+            catch (HandshakeRejectedException refused) when (IsRetryableHandshake(refused.Code, afterTimeout: attempt > 1) && attempt < HandshakeAttempts && !ct.IsCancellationRequested)
             {
-                await lines.WriteAsync($"[{name}] handshake timed out (attempt {attempt} of {HandshakeAttempts}), reconnecting").ConfigureAwait(false);
+                var delay = RetryDelay(o.Seed, name, attempt);
+                string what = refused.Code == DisconnectCode.HandshakeTimeout ? "handshake timed out" : $"handshake refused ({refused.Code})";
+                await lines.WriteAsync($"[{name}] {what} (attempt {attempt} of {HandshakeAttempts}), reconnecting in {(int)delay.TotalMilliseconds} ms").ConfigureAwait(false);
+                await Task.Delay(delay, ct).ConfigureAwait(false);
             }
         }
     }
+
+    /// <summary>
+    /// A client-side <c>HandshakeTimeout</c> is always retried. On a retry attempt (an earlier one timed out) the server may still hold the half-open
+    /// earlier connection or be over its handshake rate: <c>RateLimited</c> and <c>NameTaken</c> (the earlier attempt's name not released yet) are retried too.
+    /// A first-attempt refusal stays final, so the tests that expect those stay exact.
+    /// </summary>
+    public static bool IsRetryableHandshake(DisconnectCode code, bool afterTimeout) =>
+        code == DisconnectCode.HandshakeTimeout || (afterTimeout && code is DisconnectCode.RateLimited or DisconnectCode.NameTaken);
+
+    /// <summary>Jittered pause (250 to 1000 ms) before reconnecting, seeded from the run seed, the bot name and the attempt so reruns are the same.</summary>
+    public static TimeSpan RetryDelay(ulong seed, string name, int attempt) =>
+        TimeSpan.FromMilliseconds(new Random(BitConverter.ToInt32(DeriveKey(seed, name), 0) ^ (attempt * 7919)).Next(250, 1001));
 
     private static async Task RunNodeAsync(
         CliOptions o, NodePlan plan, int index, LiveNodeStats stats, bool print, LiveRunOptions run, SynchronizedWriter lines,

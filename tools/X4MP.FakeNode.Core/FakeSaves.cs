@@ -87,7 +87,7 @@ public static class FakeSaveGenerator
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, fileName);
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"X4MP patched fixture\" date=\"1760000000\"/>");
-        xml.Append("<game id=\"x4mp-fake\" version=\"900\" build=\"611726\"/><player name=\"FakeNode\" location=\"{galaxy}\" money=\"1000\"/></info>");
+        xml.Append("<game id=\"x4mp-fake\" version=\"900\" build=\"" + FakeBuild.Number + "\"/><player name=\"FakeNode\" location=\"{galaxy}\" money=\"1000\"/></info>");
         xml.Append("<patches>");
         foreach (var (extension, name, version) in patches)
         {
@@ -126,7 +126,7 @@ public static class FakeSaveGenerator
             string head = string.Create(
                 CultureInfo.InvariantCulture,
                 $"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<savegame><info><save name=\"X4MP fake save {counter}\" date=\"{1_760_000_000 + counter}\"/>" +
-                $"<game id=\"x4mp-fake\" version=\"900\" build=\"611726\"/><player name=\"FakeNode\" location=\"{{galaxy}}\" money=\"{moneyCredits}\"/></info>" +
+                $"<game id=\"x4mp-fake\" version=\"900\" build=\"{FakeBuild.Number}\"/><player name=\"FakeNode\" location=\"{{galaxy}}\" money=\"{moneyCredits}\"/></info>" +
                 $"<universe seed=\"{seed}\" checkpoint=\"{counter}\">");
             gzip.Write(Encoding.UTF8.GetBytes(head));
 
