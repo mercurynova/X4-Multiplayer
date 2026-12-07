@@ -6,7 +6,7 @@
     - a required runtime file (x4native_64.dll, x4native_core.dll, content.xml, ui.xml, md/ui/t files, LICENSE,
       native/version_db/{internal_functions,func_history,type_changes}.json) is missing
     - version_db/internal_functions.json is not valid JSON or any function lacks the build key (default
-      "900-611726": the key format is "<game version without dot>-<build number>") or has an empty rva
+      "900-634655": the key format is "<game version without dot>-<build number>") or has an empty rva
     - a file's SHA-256 differs from the VERSION file's record
     - mod/extension/x4mp/x4native.json does not point at native/x4mp.dll, or content.xml lacks the x4native dependency
   Run by CTest as guard.packaging.
@@ -14,8 +14,8 @@
 [CmdletBinding()]
 param(
   [string]$ModDir,
-  [string]$Build = '900-611726',
-  [string]$Tag = 'v9.0.0-611726',
+  [string]$Build = '900-634655',
+  [string]$Tag = 'v9.0.0-634655',
   # Override for tests: a copy of the vendored directory.
   [string]$X4NativeDir
 )

@@ -15,7 +15,7 @@ with them."
     point at the `<xs:element name="...">` line.
   - `xu/libraries/scriptproperties.xml` is the MD property list.
   - `xu/md/*.xml` are the vanilla MD scripts.
-- `sdk/` = `mod/third_party/x4native/v9.0.0-611726/sdk/` (vendored X4Native SDK).
+- `sdk/` = `mod/third_party/x4native/v9.0.0-634655/sdk/` (vendored X4Native SDK).
 - `X4N-WI` = X4Native `docs/rev/WALKABLE_INTERIORS.md` at tag `v9.0.0-611726`:
   https://github.com/eg3r/X4Native/blob/v9.0.0-611726/docs/rev/WALKABLE_INTERIORS.md
   (reverse-engineering notes on build 600626/607977, not vendored).

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Session 4, sitting 3: builds the CLIENT KIT zip for PC B (the second PC): the built mod, X4Native, and the install / uninstall / log scripts.
-  PC B needs NO build tools, NO repo clone, NO .NET SDK: only X4 (same build 611726, same DLCs) and Windows PowerShell.
+  PC B needs NO build tools, NO repo clone, NO .NET SDK: only X4 (same build 634655, same DLCs) and Windows PowerShell.
 .DESCRIPTION
   Run on PC A after `powershell -ExecutionPolicy Bypass -File mod\build.ps1`. The zip mirrors the repo layout for exactly the files the kit scripts
   need, so the SAME scripts run on PC B unchanged:
@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$tag = 'v9.0.0-611726'
+$tag = 'v9.0.0-634655'
 $dll = Join-Path $Repo "mod\build\msvc-x64-$Config\x4mp.dll"
 $dry = [bool]$WhatIfPreference
 if (-not (Test-Path $dll)) {
@@ -58,7 +58,7 @@ X4MP client kit for the second PC (session 4, sitting 3)
 This folder is a self-contained copy of what PC B needs. No build tools, no .NET SDK, no repo.
 
 Before you start (once)
- 1. Same X4 build as PC A (9.00, build 611726) and the SAME DLCs enabled. A DLC difference refuses the join.
+ 1. Same X4 build as PC A (9.00, build 634655) and the SAME DLCs enabled. A DLC difference refuses the join.
  2. Back up Documents\Egosoft\X4\<id>\save\ (Steam Cloud syncs it and restores deleted files).
  3. Steam launch options for X4: -debug all -logfile x4mp_s4.log      (and switch Steam auto-update for X4 off).
  4. In X4: Settings > Controls: bind "Toggle Chat Window".

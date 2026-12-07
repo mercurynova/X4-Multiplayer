@@ -87,7 +87,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $x4n = 'mod/third_party/x4native/v9.0.0-611726'
+          $x4n = 'mod/third_party/x4native/v9.0.0-634655'
           $root = "pkg/x4mp-mod-$tag"
           # Same layout as mod/tools/deploy.ps1: unzip into <X4>\extensions\ (Protected UI Mode must be off).
           $ext = "$root/extensions/x4mp"

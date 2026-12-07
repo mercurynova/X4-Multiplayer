@@ -45,7 +45,7 @@ struct Fake {
   int next_id = 1;
   std::map<std::string, std::vector<std::uint8_t>> stash;
   std::vector<std::string> logs;
-  std::string build_suffix = "611726";
+  std::string build_suffix = "634655";
 } g;
 
 int f_subscribe(const char* name, X4NativeEventCallback cb, void* ud, void*) {
