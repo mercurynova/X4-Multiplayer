@@ -70,10 +70,10 @@ internal sealed class UploadSession : IDisposable
 
     public string PartPath { get; }
 
-    public long ResumeOffset { get; }
+    public long ResumeOffset { get; private set; }
 
     /// <summary>The file is in the store already: no bytes are needed, the end marker just confirms.</summary>
-    public bool AlreadyStored { get; }
+    public bool AlreadyStored { get; private set; }
 
     public int ChunkBytes { get; }
 
@@ -98,6 +98,15 @@ internal sealed class UploadSession : IDisposable
     /// answered <c>Aborted</c> ("storage error"), which the authority reports as a refused upload.
     /// </summary>
     public IReadOnlyList<Task> WaitFor { get; init; } = [];
+
+    /// <summary>
+    /// Set when earlier workers exist: decides the resume offset from the file state once they have ended (their buffered writes are flushed and a
+    /// finished one has closed the file), so the offset promised in <see cref="Accepted"/> equals the state this worker starts from.
+    /// </summary>
+    public Func<(bool Already, long Resume)>? ResolveOffset { get; set; }
+
+    /// <summary>Called by the worker with the decided offset (after <see cref="ResolveOffset"/>); sends the <c>SaveUploadAccept</c>.</summary>
+    public Action<long>? Accepted { get; set; }
 
     /// <summary>Stops the worker (the connection is gone or the session ended). The part file stays for a resume.</summary>
     public void Dispose() => _cts.Dispose();
@@ -125,6 +134,15 @@ internal sealed class UploadSession : IDisposable
             foreach (var earlier in WaitFor)
             {
                 await earlier.WaitAsync(ct).ConfigureAwait(false);
+            }
+
+            if (ResolveOffset is { } resolve)
+            {
+                (bool already, long resume) = resolve();
+                AlreadyStored = already;
+                ResumeOffset = resume;
+                Volatile.Write(ref _received, already ? Size : resume);
+                Accepted?.Invoke(already ? Size : resume);
             }
 
             return await RunCoreAsync(ct).ConfigureAwait(false);

@@ -48,8 +48,37 @@ public sealed partial class SaveService
             _transfers.TryRemove(old.Id, out _);
         }
 
-        bool already = Files.SizeOf(shaHex, kind) == size;
         string part = Files.PartPathOf(shaHex, kind);
+        // No earlier worker: the file state is stable, decide the offset now. Otherwise the worker decides it once the old ones have ended (see UploadSession.ResolveOffset).
+        (bool already, long resume) = earlier.Count == 0 ? ComputeOffset(shaHex, kind, size, part) : (false, 0L);
+
+        var cp = GetCheckpoint(checkpointId);
+        cp.Name = kind == UploadKind.Save && name.Length > 0 ? name : cp.Name;
+        uint id = ++_nextTransferId;
+        var upload = new UploadSession(
+            id, node.PlayerId, node.Name, connection, checkpointId, kind, shaHex, size, name, begin.GhostsCleaned,
+            part, resume, already, options.ChunkBytes, _time.GetUtcNow()) { WaitFor = earlier };
+        if (earlier.Count > 0)
+        {
+            upload.ResolveOffset = () => ComputeOffset(shaHex, kind, size, part);
+            upload.Accepted = offset => SendUploadAccept(connection, id, offset, options);
+        }
+
+        _uploads[id] = upload;
+        _transfers[id] = upload;
+        _ = RunUploadAsync(upload);
+        PublishStatus();
+
+        if (earlier.Count == 0)
+        {
+            SendUploadAccept(connection, id, already ? size : resume, options);
+        }
+    }
+
+    /// <summary>The resume offset for a part: the full size when the file is stored already, else the length of a usable part file (a longer one is deleted).</summary>
+    private (bool Already, long Resume) ComputeOffset(string shaHex, UploadKind kind, long size, string part)
+    {
+        bool already = Files.SizeOf(shaHex, kind) == size;
         long resume = 0;
         if (!already && File.Exists(part))
         {
@@ -64,22 +93,17 @@ public sealed partial class SaveService
             }
         }
 
-        var cp = GetCheckpoint(checkpointId);
-        cp.Name = kind == UploadKind.Save && name.Length > 0 ? name : cp.Name;
-        uint id = ++_nextTransferId;
-        var upload = new UploadSession(
-            id, node.PlayerId, node.Name, connection, checkpointId, kind, shaHex, size, name, begin.GhostsCleaned,
-            part, resume, already, options.ChunkBytes, _time.GetUtcNow()) { WaitFor = earlier };
-        _uploads[id] = upload;
-        _transfers[id] = upload;
-        _ = RunUploadAsync(upload);
-        PublishStatus();
+        return (already, resume);
+    }
 
+    private static void SendUploadAccept(INodeConnection connection, uint id, long offset, SaveOptions options)
+    {
         var accept = ControlFrames.Encode(
             MsgType.SaveUploadAccept,
-            fbb => SaveUploadAccept.CreateSaveUploadAccept(fbb, id, (uint)options.ChunkBytes, (ulong)(already ? size : resume), (byte)options.WindowChunks).Value,
+            fbb => SaveUploadAccept.CreateSaveUploadAccept(fbb, id, (uint)options.ChunkBytes, (ulong)offset, (byte)options.WindowChunks).Value,
             64);
-        Send(node, accept);
+        connection.TrySend(accept);
+        accept.Release();
     }
 
     private void OnUploadChunk(SessionNode node, InboundFrame frame)
