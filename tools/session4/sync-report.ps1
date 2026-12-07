@@ -27,8 +27,12 @@
 .PARAMETER MinFrames  A [sync] window needs at least this many rendered frames to count (default 60, about 1 s).
 .PARAMETER MaxStalledShare  WARN when more than this share of a ghost's post-warm-up windows are stalled (default 0.25): stalls are then the problem, not noise.
 .PARAMETER MinJudgedWindows  WARN when fewer windows than this remain judged for a ghost (default 3); FAIL when stalled windows exist and none is left to judge.
-.PARAMETER StallFrameRatio  A window with fewer frames than this fraction of the ghost's median window is a stalled client (a loaded CI runner, a save) and is not judged
-  for path error (default 0.9; 0 = judge every window). CI run 47418380535 (HostSimM3, 4th flake): the windows with 22-37 m p95 on all ghosts at once were
+.PARAMETER HostSim  Judge a hostsim / CI log: enables the stalled-window filter (see -StallFrameRatio). Off by default: hostsim renders a fixed 60 Hz, so a window with
+  clearly fewer frames is a stalled runner, but a real X4 log (collect-logs.ps1 runs this script on it) has FPS swings of 10 % and more that are not stalls. tools/e2e.ps1
+  (HostSimM3, via mod/tests/hostsim/m3_pair_run.ps1) passes it.
+.PARAMETER StallFrameRatio  Only with -HostSim (or when given explicitly; default 0.9 with -HostSim, 0 = off otherwise): a window with fewer frames than this fraction of the ghost's
+  median window is a stalled client (a loaded CI runner, a save) and is not judged for the steady-flight path error (the "steady p95" column and check). Latency and the
+  all-speed path error keep every post-warm-up window. CI run 47418380535 (HostSimM3, 4th flake): the windows with 22-37 m p95 on all ghosts at once were
   exactly the ones with 147-216 frames instead of ~292, with extrap/held/early all 0; the full windows had 2 m. It is a hitch of the viewer, not path error.
 .PARAMETER MaxModP95Ms, MaxKBps, MaxLogRate, MaxErrP95, MaxSteadyP95, MaxLatP95  The limits above (CI relaxes the timing ones on slow runners).
 .PARAMETER UserId  The numeric folder under Documents\Egosoft\X4 (only used to find the default log; the log is in the X4MP config folder).
@@ -39,9 +43,10 @@ param(
     [string]$Zip,
     [string]$Json,
     [switch]$Strict,
+    [switch]$HostSim,
     [int]$WarmupWindows = 2,
     [int]$MinFrames = 60,
-    [double]$StallFrameRatio = 0.9,
+    [double]$StallFrameRatio = -1,
     [double]$MaxStalledShare = 0.25,
     [int]$MinJudgedWindows = 3,
     [double]$MaxModP95Ms = 0.2,
@@ -53,6 +58,7 @@ param(
     [string]$UserId
 )
 $ErrorActionPreference = 'Stop'
+if ($StallFrameRatio -lt 0) { $StallFrameRatio = if ($HostSim) { 0.9 } else { 0.0 } }
 $inv = [Globalization.CultureInfo]::InvariantCulture
 function Die([string]$m) { [Console]::Error.WriteLine($m); exit 2 }
 
@@ -175,16 +181,21 @@ foreach ($who in ($windows.Keys | Sort-Object)) {
     $stalled = $stalledWins.Count
     $stalledWorst = if ($stalled) { ($stalledWins | Measure-Object -Property P95 -Maximum).Maximum } else { [double]::NaN }
     $stalledShare = if ($afterWarmup.Count) { $stalled / $afterWarmup.Count } else { 0 }
-    $moving = @($judged | Where-Object { $_.Speed -ge 1 })      # a parked ship has no meaningful display latency (its newest sample just gets old)
+    $moving = @($afterWarmup | Where-Object { $_.Speed -ge 1 })      # a parked ship has no meaningful display latency (its newest sample just gets old)
     $row = [pscustomobject]@{ Player = $who; Windows = $all.Count; Judged = $judged.Count; Stalled = $stalled; StalledWorst = $stalledWorst; StalledShare = $stalledShare; AfterWarmup = $afterWarmup.Count; ErrMed = [double]::NaN; ErrWorst = [double]::NaN; SteadyMed = [double]::NaN; SteadyWorst = [double]::NaN
         ErrMax = [double]::NaN; LatMed = [double]::NaN; LatWorst = [double]::NaN; SpeedMax = [double]::NaN }
+    # the stall exclusion applies to the steady-flight path error only; latency and the all-speed error use every post-warm-up window
     if ($judged.Count -gt 0) {
-        $p = [double[]]@($judged | ForEach-Object { $_.P95 }); $s = [double[]]@($judged | ForEach-Object { $_.Steady })
-        $row.ErrMed = Median $p; $row.ErrWorst = ($p | Measure-Object -Maximum).Maximum
+        $s = [double[]]@($judged | ForEach-Object { $_.Steady })
         $row.SteadyMed = Median $s; $row.SteadyWorst = ($s | Measure-Object -Maximum).Maximum
-        $row.ErrMax = ($judged | Measure-Object -Property Max -Maximum).Maximum
-        $row.SpeedMax = ($judged | Measure-Object -Property Speed -Maximum).Maximum
-        $errMed.Add($row.ErrMed); $errWorst.Add($row.ErrWorst); $steadyMed.Add($row.SteadyMed); $steadyWorst.Add($row.SteadyWorst)
+        $steadyMed.Add($row.SteadyMed); $steadyWorst.Add($row.SteadyWorst)
+    }
+    if ($afterWarmup.Count -gt 0) {
+        $p = [double[]]@($afterWarmup | ForEach-Object { $_.P95 })
+        $row.ErrMed = Median $p; $row.ErrWorst = ($p | Measure-Object -Maximum).Maximum
+        $row.ErrMax = ($afterWarmup | Measure-Object -Property Max -Maximum).Maximum
+        $row.SpeedMax = ($afterWarmup | Measure-Object -Property Speed -Maximum).Maximum
+        $errMed.Add($row.ErrMed); $errWorst.Add($row.ErrWorst)
         if ($moving.Count -gt 0) {
             $lt = [double[]]@($moving | ForEach-Object { $_.Lat })
             $row.LatMed = Median $lt; $row.LatWorst = ($lt | Measure-Object -Maximum).Maximum
@@ -217,7 +228,7 @@ if ($stallAny.Count) {
     $nStalled = ($stallAny | Measure-Object -Property Stalled -Sum).Sum
     $worstStalled = ($stallAny | Measure-Object -Property StalledWorst -Maximum).Maximum
     $res = if (@($stallAny | Where-Object { $_.Judged -eq 0 }).Count) { 'FAIL' } elseif ($stallBad.Count) { 'WARN' } else { 'PASS' }
-    $results.Add([pscustomobject]@{ Check = 'stalled client windows (frames < ' + $StallFrameRatio + ' x median), not judged for path error'; Value = "$nStalled windows over $($stallAny.Count) ghost(s), worst path error p95 in them $(Fmt $worstStalled) m"; Limit = "<= $([int]($MaxStalledShare * 100)) % of windows, >= $MinJudgedWindows judged"; Result = $res; Note = 'a hitch of the viewer (loaded machine, save); its error stays visible here' })
+    $results.Add([pscustomobject]@{ Check = 'stalled client windows (frames < ' + $StallFrameRatio + ' x median), not judged for steady-flight path error'; Value = "$nStalled windows over $($stallAny.Count) ghost(s), worst path error p95 in them $(Fmt $worstStalled) m"; Limit = "<= $([int]($MaxStalledShare * 100)) % of windows, >= $MinJudgedWindows judged"; Result = $res; Note = 'a hitch of the viewer (loaded machine, save); its error stays visible here' })
 }
 Judge2 'path error p95, all speeds (worst ghost, median window)' (MaxOf $errMed) (MaxOf $errWorst) '<' $MaxErrP95 'm' 'Q3: below 500 m/s'
 Judge2 'path error p95, steady flight < 300 m/s (worst ghost, median window)' (MaxOf $steadyMed) (MaxOf $steadyWorst) '<' $MaxSteadyP95 'm' 'Q3'
