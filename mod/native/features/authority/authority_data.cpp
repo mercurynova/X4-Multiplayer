@@ -175,7 +175,9 @@ GalaxyPlan build_plan(const MdCollector& collected) {
   }
 
   if (const auto& ship = collected.ship()) {
-    plan.ship_macro_ref = intern(ship->macro, X4MP::Proto::StringKind::Macro);
+    // F33: the ship macro is deliberately NOT interned here. It depends on the player's ship, not on the galaxy: a re-hosted session keeps the
+    // server's string table, where the same index may already name another macro (the first session added avatar macros before the host ship), and
+    // the server refuses a conflicting index. The self-spawn appends the macro above the server's top index instead (late_ship_macro_ref).
     if (const auto it = sector_index.find(ship->sector); it != sector_index.end()) plan.ship_sector = it->second;
   }
   return plan;
@@ -301,6 +303,7 @@ std::string AuthorityState::to_json() const {
   j["host_net_id"] = host_net_id;
   j["strings_sent"] = strings_sent;
   j["string_count"] = string_count;
+  j["string_floor"] = string_floor;
   j["checkpoints"] = checkpoints;
   j["loaded_sha"] = crypto::to_hex(std::span<const std::uint8_t>(loaded_sha));
   return j.dump();
@@ -317,6 +320,7 @@ AuthorityState AuthorityState::from_json(std::string_view text) {
   s.host_net_id = (host_id == 0xFFFFFFFFu) ? 0 : host_id;
   s.strings_sent = doc.value("strings_sent", false);
   s.string_count = doc.value("string_count", std::uint32_t{0});
+  s.string_floor = doc.value("string_floor", std::uint32_t{0});
   s.checkpoints = doc.value("checkpoints", std::uint64_t{0});
   std::vector<std::uint8_t> sha;
   if (crypto::from_hex(doc.value("loaded_sha", std::string{}), sha) && sha.size() == 32) s.loaded_sha = std::move(sha);

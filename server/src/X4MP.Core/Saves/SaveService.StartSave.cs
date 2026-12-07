@@ -163,7 +163,8 @@ public sealed partial class SaveService
         string shown = SaveFileStore.Abbrev(start.Sha);
         LogWorldRolledBack(node.PlayerId, shown, threshold, removed);
         RollBackLedger(start);
-        if (threshold <= 1)
+        // F33: the string table survives a re-host (it is restored from the store); the authority must append above it, not restart at its plan's size
+        if (threshold <= 1 && _world.Strings.Count == 0)
         {
             return;
         }
@@ -174,7 +175,7 @@ public sealed partial class SaveService
             Reason = "world rolled back to the loaded save",
             CheckpointId = _current is { } cp && cp.SaveSha == start.Sha ? cp.Id.ToWire() : new Id128T(),
             NextNetId = threshold,
-            StringTableNext = 0,
+            StringTableNext = _world.Strings.NextIndex,
         };
         Send(node, ControlFrames.Encode(MsgType.AuthorityAssign, fbb => AuthorityAssign.Pack(fbb, assign).Value, 128));
     }

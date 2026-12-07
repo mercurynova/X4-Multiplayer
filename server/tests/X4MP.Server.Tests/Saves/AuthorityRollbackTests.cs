@@ -37,6 +37,9 @@ public sealed class AuthorityRollbackTests
         await SaveServer.WaitUntilAsync(() => AssignFor(second) is not null, 15_000, "AuthorityAssign for the rejoined authority");
 
         Assert.Equal(floor, AssignFor(second)!.NextNetId);
+        // F33: the string table outlives the re-host; the new authority must append above it (its fresh plan would reuse low indices for other values)
+        Assert.True(server.World.Strings.Count > 0);
+        Assert.Equal(server.World.Strings.NextIndex, AssignFor(second)!.StringTableNext);
         await SaveServer.WaitUntilAsync(() => server.World.Count == inCheckpoint, 15_000, "post-checkpoint stations removed");
         Assert.DoesNotContain(server.World.All, e => e.NetId >= floor);
         await first.DisposeAsync();

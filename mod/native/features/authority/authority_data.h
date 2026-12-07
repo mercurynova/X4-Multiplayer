@@ -68,7 +68,6 @@ struct GalaxyPlan {
   std::vector<x4mp::authority::LinkDesc> links;      // one entry per unordered pair
   std::vector<x4mp::authority::StringDesc> strings;  // factions + the ship macro; indices are stable per plan
   std::uint32_t player_faction_ref = 0;
-  std::uint32_t ship_macro_ref = 0;
   std::uint16_t ship_sector = 0;  // sector index of the ship, 0 = unknown
 };
 // An empty sector list (nothing collected) gives an empty plan; the caller must treat that as "no galaxy".
@@ -116,6 +115,11 @@ class SaveFileWatcher {
 std::vector<std::string> record_and_trim(const std::filesystem::path& ledger_file, const std::filesystem::path& save_dir,
                                          const std::string& name, std::size_t keep = 2);
 
+// F33: the highest string index the server holds after the plan's table is sent: never below what a re-hosted server already had.
+[[nodiscard]] constexpr std::uint32_t strings_after_plan(std::size_t plan_size, std::uint32_t server_floor) noexcept {
+  return plan_size > server_floor ? static_cast<std::uint32_t>(plan_size) : server_floor;
+}
+
 // ---- stash state ---------------------------------------------------------------------------------------------------------------------
 struct AuthorityState {
   std::uint32_t next_net_id = 1;
@@ -123,6 +127,7 @@ struct AuthorityState {
   std::uint32_t host_net_id = 0;       // M3-14: the net id of the host's own ship (the self-spawn); PlayerState carries it so the server drives that entity
   bool strings_sent = false;           // StringTableAdd already sent in this session
   std::uint32_t string_count = 0;      // highest string index the server holds (a later self-spawn adds its macro after it)
+  std::uint32_t string_floor = 0;      // F33: highest index the server already held at this join (AuthorityAssign.string_table_next - 1); survives the load's DLL reload
   std::uint64_t checkpoints = 0;       // stored in this session (informational)
   std::vector<std::uint8_t> loaded_sha;  // the save this game runs (a loaded session save, or our newest stored checkpoint); empty = unknown
 
