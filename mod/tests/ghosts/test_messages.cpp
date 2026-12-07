@@ -279,17 +279,17 @@ TEST_CASE("session end drops the pending macro lookups: a reused net id is not r
     (void)r.core.driver.frame(r.now);
   }
   CHECK(r.world.objs.size() == 0);
-  // the new session: net id 31 again, now with a known macro; the new session's string 7 is a different ship
-  r.feed(type_of(P::MsgType::StringTableAdd), strings_payload({{1, P::StringKind::Macro, "ship_arg_s_fighter_01_a_macro"}, {2, P::StringKind::Faction, "x4mp_team_1"}}));
-  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(31, 4, 4, 1, 1, 2, "[MP] Bob"));
+  // the new session: net id 31 again, a record with NO macro that is not pending itself (macro_ref 0); the new session's string 7 is a different ship.
+  // A stale 31 -> 7 entry would write that macro into this record and spawn it.
+  // (No string table before the spawn: any StringTableAdd that finds no record for a stale entry erases it. The owner comes from the team fallback.)
+  r.feed(type_of(P::MsgType::EntitySpawn), spawn_payload(31, 4, 4, 1, 0, 0, "[MP] Bob"));
+  REQUIRE(r.core.driver.has(31));
   r.feed(type_of(P::MsgType::StringTableAdd), strings_payload({{7, P::StringKind::Macro, "ship_par_s_fighter_01_a_macro"}}));
-  CHECK(r.core.driver.has(31));
   for (int i = 0; i < 120; ++i) {
     r.now += 16'667;
     (void)r.core.driver.frame(r.now);
   }
-  REQUIRE(r.world.objs.size() == 1);
-  CHECK(r.world.only()->macro == "ship_arg_s_fighter_01_a_macro");
+  CHECK(r.world.objs.size() == 0);
 }
 
 TEST_CASE("session end clears the string table; a resume keeps it", "[ghosts][messages][strings]") {
