@@ -793,7 +793,10 @@ void AvatarDirector::drive(Avatar& av, std::int64_t server_now_us) {
     }
   } else if (av.vel.valid()) {
     const auto gv = av.vel.velocity();
-    av.gate.speed(now_s_, std::sqrt(gv.x * gv.x + gv.y * gv.y + gv.z * gv.z));
+    const double gsp = std::sqrt(gv.x * gv.x + gv.y * gv.y + gv.z * gv.z);
+    av.gate.speed(now_s_, gsp);
+    // F23b: the replicated speed for our own UI (HUD line), independent of the (gated) hint. gated = it moves but its hint is zero right now.
+    speeds_.set(now_s_, av.local_id, av.rec.name, gsp, !av.hint_nonzero && gsp > 0.5);
   }
   const bool same = av.have_last_set && !sector_changed && distance_m(p, av.last_set) < 1e-4 && p.yaw == av.last_set.yaw && p.pitch == av.last_set.pitch &&
                     p.roll == av.last_set.roll;
@@ -916,6 +919,10 @@ void AvatarDirector::step(double now_s, std::int64_t server_now_us) {
   now_s_ = now_s;
   if (server_now_us > 0) last_frame_server_us_ = server_now_us;
   if (!env_.game_ready()) return;
+  if (!speeds_announced_) {
+    speeds_announced_ = true;
+    env_.log(LogLevel::Info, "avatars: speed readout on: replicated speeds go to the HUD as x4mp.speeds (<= 5 Hz, only on change); the velocity hint stays gated (F23b)");
+  }
   if (rebind_pending_) do_rebind();
   if (rebind_pending_) return;
 
@@ -1000,6 +1007,9 @@ void AvatarDirector::step(double now_s, std::int64_t server_now_us) {
       env_.send_velocity(hints);
     }
   }
+
+  // F23b: at most 5 Hz, only on change (core/ghost SpeedReadout)
+  if (const std::string_view speeds_json = speeds_.poll(now_s_); !speeds_json.empty()) env_.publish_speeds(speeds_json);
 
   if (dirty_ && now_s_ >= next_persist_s_) {
     next_persist_s_ = now_s_ + kPersistPeriodS;

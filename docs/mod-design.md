@@ -879,6 +879,15 @@ universe keeps running unsynced next to the shared player ships.
   (`now - bias`, min of arrival-minus-reference over 128 messages), a 5 Hz velocity hint, hide (`SafeRemove`, record kept) / show on `Hidden` / `DockedInside`, sector changes as ONE
   placement into the new sector, stash persistence and adoption after `/reloadui` (a stashed id is trusted only with the same idcode and an `[MP] ` name; otherwise found again by idcode
   among the team ships), `[sync]` lines every 5 s. Orientation signs live in one place (`GhostsApi::to_pos_rot`: `kYawSign`/`kPitchSign`/`kRollSign`).
+- **Speed readout** (F23b, user decision 2026-12-15: the hints stay on). The velocity hint of a ghost / avatar (what the game's target info and the vanilla "match speed" read) is gated by
+  `core/ghost/hint_gate.h` (zero above 1000 m/s, for 0.6 s after any jump, and while the ghost brakes hard) because a non-zero hint then lets the engine fly the inert object away
+  (Findings 23 / 23c / 32); the gate and the cap are not touched. So the game's target info shows 0 m/s for another player at travel speed. The speed the mod already knows (the
+  ghost's rendered speed from the interpolator, the avatar director's velocity estimate) is therefore published separately: `core/ghost/speed_readout.h` (`SpeedReadout`, one per
+  driver / director) collects `{local component id, player name, smoothed speed, gated}` per object and `poll()`s at most 5 Hz, only when an entry joined / left / was renamed, the gated
+  flag flipped or a speed moved by more than max(1 m/s, 1 %), plus a 2 s heartbeat; no allocation in steady state. It goes to Lua as topic `x4mp.speeds` (`src` = `ghost` or `avatar`;
+  `x4mp_bridge.lua` header). `ui/x4mp_hud.lua` (hud mode only) compares the player's current target (`GetPlayerTarget()`, vanilla `menu_interactmenu.lua:2592`) with those ids and adds a
+  second HUD line `[MP] <name>  1,240 m/s` (the number is the replicated speed, not the hint); with no MP target the HUD is exactly the status line. In-game check:
+  `in-game-session-4.md` "F23b speed readout".
 - **Janitor** (`features/janitor`): at the first real universe-ready after a load a node removes `[MP] ` leftovers of `player` and the team factions (never ghosts, avatars, the takeover
   copies, guarded ids; a client waits for the takeover to finish; a node without a session after 15 s of frame time), each through `SafeRemove`; the authority's pre-save check removes stale
   objects and requires an empty ghost registry (`ghosts_cleaned` goes into `SaveUploadBegin`). `tools/X4MP.SaveScan` reads a save and reports what is left.

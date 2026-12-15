@@ -57,6 +57,8 @@ void GameGhostWorld::hint_velocities(std::span<const VelocityHint> hints) {
   platform_.raise_lua("x4mp.ghost_velocity", velocity_buf_);
 }
 
+void GameGhostWorld::publish_speeds(std::string_view json) { platform_.raise_lua("x4mp.speeds", std::string(json)); }
+
 void GameGhostWorld::set_owner(std::uint64_t id, std::string_view owner) {
   const std::string o(owner);
   api_.api().set_component_owner(id, o.c_str());

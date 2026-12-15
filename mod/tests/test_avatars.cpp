@@ -1,6 +1,8 @@
 // M3-11 avatars: the pure plan/binder/records logic and the AvatarDirector over a fake world (no game, no session).
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <string>
 #include <map>
 #include <set>
 
@@ -146,6 +148,8 @@ struct FakeEnv final : IAvatarEnv {
     if (auto it = objs.find(id); it != objs.end()) it->second.name = name;  // MD would do this
   }
   void send_velocity(const std::vector<VelHint>& h) override { velocities.push_back(h); }
+  std::vector<std::string> speed_log;  // F23b: every publish_speeds() payload
+  void publish_speeds(std::string_view json) override { speed_log.emplace_back(json); }
   bool net_ready() override { return net; }
   std::uint32_t alloc_net_id() override { return next_net++; }
   std::uint32_t string_ref(StrKind k, const std::string& v) override {
@@ -1781,4 +1785,61 @@ TEST_CASE("avatars.director (F32): an engine guard hit restarts the calm period:
   CHECK_FALSE(any_nonzero_hint(env, at_hit));  // inside the settle time (0.6 s)
   f.go(400.0, 1.5, 1);
   CHECK(any_nonzero_hint(env, at_hit));
+}
+
+TEST_CASE("avatars.director (F23b): the HUD gets the replicated speed at travel speed (hint zero, flagged gated) and with hints off", "[avatars][f23b]") {
+  const auto speed_of = [](const FakeEnv& env, int& gated, std::string& who) {
+    REQUIRE_FALSE(env.speed_log.empty());
+    const std::string& j = env.speed_log.back();
+    gated = j.find("\"g\":1") != std::string::npos ? 1 : 0;
+    const auto n = j.find("\"n\":\"");
+    who = j.substr(n + 5, j.find('"', n + 5) - (n + 5));
+    return std::atof(j.c_str() + j.find("\"s\":") + 4);
+  };
+  {  // travel speed: the hint is zero, the readout still says 4800
+    FakeEnv env;
+    AvatarDirector d(env);
+    Clock c;
+    d.on_roster(roster_with({{2, {"Bob", 1}}}));
+    provision(d, env, c, 2, 1, "Bob");
+    const auto net = env.spawns_sent.at(0).at(0).net_id;
+    fly(d, env, c, net, 4800.0, 3.0);
+    CHECK(max_hint_speed(env) == 0.0);
+    int gated = -1;
+    std::string who;
+    CHECK(std::fabs(speed_of(env, gated, who) - 4800.0) < 150.0);
+    CHECK(gated == 1);
+    CHECK(who == "Bob");
+  }
+  {  // below the cap: hinted, not gated
+    FakeEnv env;
+    AvatarDirector d(env);
+    Clock c;
+    d.on_roster(roster_with({{2, {"Bob", 1}}}));
+    provision(d, env, c, 2, 1, "Bob");
+    const auto net = env.spawns_sent.at(0).at(0).net_id;
+    fly(d, env, c, net, 400.0, 3.0);
+    int gated = -1;
+    std::string who;
+    CHECK(std::fabs(speed_of(env, gated, who) - 400.0) < 15.0);
+    CHECK(gated == 0);
+    const std::size_t n = env.speed_log.size();
+    CHECK(n <= 20);  // 3 s: changes while accelerating plus the heartbeat, never every frame (180 frames)
+  }
+  {  // diag.hints_off: the readout does not depend on the hint
+    FakeEnv env;
+    AvatarDirector d(env);
+    DirectorDiag dd;
+    dd.hints_off = true;
+    d.set_diag(dd);
+    Clock c;
+    d.on_roster(roster_with({{2, {"Bob", 1}}}));
+    provision(d, env, c, 2, 1, "Bob");
+    const auto net = env.spawns_sent.at(0).at(0).net_id;
+    fly(d, env, c, net, 400.0, 3.0);
+    CHECK(env.velocities.empty());
+    int gated = -1;
+    std::string who;
+    CHECK(std::fabs(speed_of(env, gated, who) - 400.0) < 15.0);
+  }
 }

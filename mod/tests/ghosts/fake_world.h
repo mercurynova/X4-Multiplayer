@@ -104,6 +104,8 @@ class FakeWorld final : public IGhostWorld {
       }
     }
   }
+  std::vector<std::string> speed_log;  // F23b: every publish_speeds() payload
+  void publish_speeds(std::string_view json) override { speed_log.emplace_back(json); }
   // ---- M3-34: the game's own idea of the objects (what the engine guard reads) and a crude engine that moves them by itself ----
   std::set<std::uint64_t> highway_ids;        // objects the "engine" has in a highway context
   int read_calls = 0;

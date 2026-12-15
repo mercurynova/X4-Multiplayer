@@ -600,12 +600,126 @@ test("hud: repeated drawing failures degrade to notifications", function()
 	contains(env.debugText(), "falling back to notifications")
 end)
 
+------------------------------------------------------------------------------
+-- F23b: the target's true speed on a second line
+------------------------------------------------------------------------------
+local function speeds(src, list)
+	local parts = {}
+	for _, e in ipairs(list) do
+		parts[#parts + 1] = string.format('{"id":"%s","n":"%s","s":%s,"g":%d}', e.id, e.n, tostring(e.s), e.g or 0)
+	end
+	env.fire("x4mp.speeds", string.format('{"v":1,"src":"%s","t":[%s]}', src, table.concat(parts, ",")))
+end
+local function target(id)
+	_G.GetPlayerTarget = function() return id end
+	_G.ConvertIDTo64Bit = function(v) return v end
+end
+local LINE1 = "X4MP: Connected, 3 players, 45 ms"
+
+test("hud F23b: a target that is a ghost shows the replicated speed on a second line, vanilla number style", function()
+	hudSetup()
+	status(INGAME)
+	speeds("ghost", { { id = "169452728", n = "Alice", s = 1240, g = 1 } })
+	target(nil)
+	X4MPHud.tick(true)
+	eq(hudCells()[1], LINE1, "no target: the HUD is exactly the status line")
+	target(169452728)
+	advance(1)
+	eq(hudCells()[1], LINE1 .. "\n[MP] Alice  1,240 m/s")
+	target(5)
+	advance(1)
+	eq(hudCells()[1], LINE1, "a target that is none of ours: the line goes away")
+end)
+
+test("hud F23b: a 64 bit id printed as 123ULL matches, ConvertIntegerString is used when the game has it, avatar speeds work too", function()
+	hudSetup()
+	status(INGAME)
+	speeds("avatar", { { id = "77", n = "Bob", s = 5 } })
+	_G.GetPlayerTarget = function() return "raw" end
+	_G.ConvertIDTo64Bit = function() return setmetatable({}, { __tostring = function() return "77ULL" end }) end
+	_G.ConvertIntegerString = function(v) return "<" .. tostring(v) .. ">" end
+	clock = clock + 1
+	X4MPHud.tick(true)
+	eq(hudCells()[1], LINE1 .. "\n[MP] Bob  <5> m/s")
+end)
+
+test("hud F23b: speed formatting rounds and groups thousands", function()
+	hudSetup()
+	local H = X4MPHud
+	eq(H.formatSpeed(0), "0")
+	eq(H.formatSpeed(999.4), "999")
+	eq(H.formatSpeed(999.5), "1,000")
+	eq(H.formatSpeed(1240), "1,240")
+	eq(H.formatSpeed(12345.6), "12,346")
+	eq(H.formatSpeed(1234567), "1,234,567")
+	eq(H.formatSpeed("x"), "0")
+end)
+
+test("hud F23b: notify and off modes never show the line, even with a matching target", function()
+	for _, m in ipairs({ "notify", "off" }) do
+		hudSetup({ version = 1, hudMode = m })
+		status(INGAME)
+		speeds("ghost", { { id = "9", n = "Alice", s = 100 } })
+		target(9)
+		X4MPHud.tick(true)
+		eq(#env.frames, 0, m)
+		eq(X4MPHud.targetLine(), nil, m)
+	end
+end)
+
+test("hud F23b: the line updates at most every targetRedrawInterval, the status line is never held back", function()
+	hudSetup()
+	status(INGAME)
+	target(9)
+	speeds("ghost", { { id = "9", n = "Alice", s = 100 } })
+	clock = clock + 1
+	X4MPHud.tick(true)
+	local frames = #env.frames
+	truthy(hudCells()[1]:find("100 m/s", 1, true))
+	clock = clock + 0.25
+	speeds("ghost", { { id = "9", n = "Alice", s = 150 } })
+	X4MPHud.tick(true)
+	eq(#env.frames, frames, "within 0.5 s: no redraw for the speed alone")
+	clock = clock + 0.5
+	X4MPHud.tick(true)
+	eq(#env.frames, frames + 1)
+	truthy(hudCells()[1]:find("150 m/s", 1, true))
+	clock = clock + 0.1
+	status('{"v":1,"state":"ingame","players":4,"ping_ms":45}')
+	eq(#env.frames, frames + 2, "a status change redraws at once")
+	truthy(hudCells()[1]:find("4 players", 1, true))
+end)
+
+test("hud F23b: old data expires, a disconnect clears it, bad payloads are ignored", function()
+	hudSetup()
+	status(INGAME)
+	target(9)
+	speeds("ghost", { { id = "9", n = "Alice", s = 100 } })
+	truthy(X4MPHud.targetLine())
+	clock = clock + 5
+	truthy(X4MPHud.targetLine(), "native repeats an unchanged set every 2 s: 5 s is still fresh")
+	clock = clock + 2
+	eq(X4MPHud.targetLine(), nil, "no update for longer than speedTtl")
+	speeds("ghost", { { id = "9", n = "Alice", s = 100 } })
+	truthy(X4MPHud.targetLine())
+	speeds("ghost", {})
+	eq(X4MPHud.targetLine(), nil, "an empty set removes the entry")
+	speeds("ghost", { { id = "9", n = "Alice", s = 100 } })
+	env.fire("x4mp.speeds", '{"v":1,"src":"ghost","t":[{"id":9,"n":"x","s":1},{"id":"9"},"junk"]}')
+	eq(X4MPHud.targetLine(), nil, "a payload with malformed entries replaces the set with the valid ones only")
+	env.fire("x4mp.speeds", "not json")
+	env.fire("x4mp.speeds", '{"v":1}')
+	speeds("ghost", { { id = "9", n = "Alice", s = 100 } })
+	status('{"v":1,"state":"disconnected"}')
+	eq(X4MPHud.targetLine(), nil)
+end)
+
 test("hud and adapter texts exist on page 92000 without reserved characters", function()
 	env.reset()
-	for _, id in ipairs({ 31, 32, 33, 34, 35, 36, 37, 38, 39, 300, 301, 302 }) do
+	for _, id in ipairs({ 31, 32, 33, 34, 35, 36, 37, 38, 39, 300, 301, 302, 303 }) do
 		truthy(env.texts[id], "text " .. id)
 	end
-	for _, id in ipairs({ 300, 301, 302 }) do
+	for _, id in ipairs({ 300, 301, 302, 303 }) do
 		falsy(env.texts[id]:find("[%(%){}]"), "text " .. id .. " has ( ) { }")
 	end
 	for _, file in ipairs({ "x4mp_optionsmenu_adapter.lua", "x4mp_hud.lua" }) do

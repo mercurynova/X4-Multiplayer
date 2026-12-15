@@ -19,11 +19,19 @@
 --   off     nothing
 -- The HUD is only wanted while a session is connecting or running; it hides on "disconnected".
 --
+-- F23b speed readout (hud mode only): while the player's current target is a ghost / avatar of another player, a second line "[MP] <name>  <n> m/s"
+-- shows that player's TRUE replicated speed. The game's own target info shows 0 m/s for such an object at travel speed (the native velocity hint is
+-- gated above 1000 m/s, after a sector change and while braking, because a hint then lets the engine fly the inert object away). The speeds arrive
+-- as topic x4mp.speeds {"v":1,"src":"ghost|avatar","t":[{"id":"<local component id>","n":"Alice","s":1240,"g":0|1}]} (native, <= 5 Hz, on change,
+-- heartbeat every 2 s; core/ghost/speed_readout.h); the target is GetPlayerTarget() (vanilla ego_interactmenu/menu_interactmenu.lua:2592, :4971;
+-- the id is a component id, ConvertIDTo64Bit as there). Number style as vanilla ConvertIntegerString(Helper.round(v), true, 0, true) + m/s
+-- (ego_detailmonitor/menu_diplomacy.lua:2167). No MP target: the HUD is exactly the status line.
+--
 -- Sources (under x4-unpacked/ui/addons/): ego_chatwindow/chatwindow.lua:18-46 (menu table, registration, layer 3),
 -- ego_viewhelper/viewhelper.lua (View.menus entries carry name/type/minimized), ego_detailmonitorhelper/helper.lua
 -- (Helper.registerMenu :1331, createFrameHandle, clearFrame, addDelayedOneTimeCallbackOnUpdate :940).
 
--- luacheck: globals X4MPBridge X4MPScreens X4MPHud __X4MP_USER Menus Helper Color View AddUITriggeredEvent getElapsedTime RegisterEvent IsValidWidgetElement
+-- luacheck: globals X4MPBridge X4MPScreens X4MPHud __X4MP_USER Menus Helper Color View AddUITriggeredEvent getElapsedTime RegisterEvent IsValidWidgetElement GetPlayerTarget ConvertIDTo64Bit ConvertIntegerString
 
 local H = X4MPHud or {}
 X4MPHud = H
@@ -58,6 +66,8 @@ H.config = H.config or {
 	fullscreenMenus = { MapMenu = true }, -- treated as live when the engine gives no frame-liveness signal (never forced over)
 	liveLogInterval = 30, -- seconds between "blocked by X (live), not forcing" log lines
 	outcomeLogInterval = 30, -- seconds between repeats of the same unusual tick outcome in the log
+	speedTtl = 6,            -- F23b: seconds after which a speed set from native counts as lost (native repeats an unchanged set every 2 s)
+	targetRedrawInterval = 0.5, -- F23b: a change of the target line alone redraws the frame at most this often
 }
 
 local function log(msg)
@@ -111,6 +121,79 @@ function H.text()
 		return T(302, label, st.players, math.floor(st.ping_ms + 0.5))
 	end
 	return T(301, label)
+end
+
+------------------------------------------------------------------------------
+-- F23b: the target's true speed (x4mp.speeds)
+------------------------------------------------------------------------------
+H.speeds = H.speeds or {} -- src ("ghost" | "avatar") -> { at = time received, byId = { ["<id>"] = { name, speed, gated } } }
+
+--- x4mp.speeds payload: the whole set of one source replaces the previous one
+function H.onSpeeds(p)
+	if type(p) ~= "table" or type(p.src) ~= "string" then return end
+	local byId = {}
+	if type(p.t) == "table" then
+		for _, e in ipairs(p.t) do
+			if type(e) == "table" and type(e.id) == "string" and type(e.n) == "string" and tonumber(e.s) then
+				byId[e.id] = { name = e.n, speed = tonumber(e.s), gated = tonumber(e.g) == 1 }
+			end
+		end
+	end
+	H.speeds[p.src] = { at = now(), byId = byId }
+end
+
+--- a component id as the decimal string native uses ("169452728"); LuaJIT prints 64-bit cdata as "169452728ULL"
+local function idKey(v)
+	if v == nil then return nil end
+	local s = tostring(v):gsub("U?LL$", "")
+	if s == "" or s == "0" or not s:find("^%d+$") then return nil end
+	return s
+end
+
+--- the player's current target as an id key, nil when there is none
+function H.targetKey()
+	if type(GetPlayerTarget) ~= "function" then return nil end
+	local ok, target = pcall(GetPlayerTarget)
+	if not ok or not target then return nil end
+	if type(ConvertIDTo64Bit) == "function" then
+		ok, target = pcall(ConvertIDTo64Bit, target)
+		if not ok then return nil end
+	end
+	return idKey(target)
+end
+
+--- { name, speed, gated } of the ghost / avatar with this id key, nil when it is none of ours or the data is old
+function H.speedEntry(key)
+	if key == nil then return nil end
+	local t = now()
+	for _, set in pairs(H.speeds) do
+		local e = set.byId[key]
+		if e and (t < set.at or t - set.at <= H.config.speedTtl) then return e end
+	end
+	return nil
+end
+
+--- 1240 -> "1,240" (vanilla ConvertIntegerString style when the game function exists)
+function H.formatSpeed(v)
+	v = math.floor((tonumber(v) or 0) + 0.5)
+	if type(ConvertIntegerString) == "function" then
+		local ok, res = pcall(ConvertIntegerString, v, true, 0, true)
+		if ok and type(res) == "string" then return res end
+	end
+	local s = tostring(v)
+	local sign, digits = s:match("^(%-?)(%d+)$")
+	if not digits then return s end
+	local out = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then out = out:sub(2) end
+	return sign .. out
+end
+
+--- the second HUD line for an MP target, nil when the target is not one of ours (or the mode is not "hud")
+function H.targetLine()
+	if mode() ~= "hud" then return nil end
+	local e = H.speedEntry(H.targetKey())
+	if not e then return nil end
+	return T(303, e.name, H.formatSpeed(e.speed))
 end
 
 ------------------------------------------------------------------------------
@@ -374,7 +457,7 @@ function H.hide()
 		releaseRegistration()
 		menu.cleanup()
 	end
-	H.lastText, H.goneSince = nil, nil
+	H.lastText, H.lastBase, H.goneSince = nil, nil, nil
 end
 
 local function notify(st, text)
@@ -395,6 +478,7 @@ function H.tick(force)
 
 	local m = mode()
 	local text = H.text()
+	local base = text
 	if text and m == "hud" then
 		local who = H.yielding()
 		if who then -- never draw, clear or re-open anything while the chat window is up; the frame is on another layer and stays as it is
@@ -404,6 +488,8 @@ function H.tick(force)
 			end
 			return "yielding"
 		end
+		local line = H.targetLine()
+		if line then text = text .. "\n" .. line end
 	end
 	if not text then
 		H.hide()
@@ -414,7 +500,7 @@ function H.tick(force)
 	-- A refusal/disconnect in game never opens a menu: the HUD line plus one notification line; the player opens the Multiplayer
 	-- window (/x4mp) for the details.
 	local st0 = status()
-	if m == "hud" and st0 and (st0.state == "rejected" or st0.state == "error") then notify(st0, text) end
+	if m == "hud" and st0 and (st0.state == "rejected" or st0.state == "error") then notify(st0, base) end
 
 	if m == "notify" then
 		H.hide()
@@ -428,9 +514,12 @@ function H.tick(force)
 	if H.present() then
 		if H.minimizedMenuOpen() then return "present" end -- drawing would close the minimized menu
 		local stale = H.lastDrawAt and (t < H.lastDrawAt or t - H.lastDrawAt >= H.config.refreshInterval)
-		if text ~= H.lastText or H.forceRedraw or stale then
+		local changed = text ~= H.lastText
+		-- F23b: the speed line changes up to 4 times a second; the frame is rebuilt at most every targetRedrawInterval for that alone
+		if changed and base == H.lastBase and H.lastDrawAt and t >= H.lastDrawAt and t - H.lastDrawAt < H.config.targetRedrawInterval then changed = false end
+		if changed or H.forceRedraw or stale then
 			local ok, err = draw(text)
-			if ok then H.lastText, H.forceRedraw = text, nil else log("hud: redraw failed: " .. tostring(err)) end
+			if ok then H.lastText, H.lastBase, H.forceRedraw = text, base, nil else log("hud: redraw failed: " .. tostring(err)) end
 			return ok and "updated" or "failed"
 		end
 		return "present"
@@ -468,7 +557,7 @@ function H.tick(force)
 	local ok, err = draw(text)
 	if ok then
 		if H.goneSince then H.reshows = (H.reshows or 0) + 1 end -- counts comebacks, not the first draw
-		H.failures, H.lastText, H.goneSince = 0, text, nil
+		H.failures, H.lastText, H.lastBase, H.goneSince = 0, text, base, nil
 		return "shown"
 	end
 	H.failures = (H.failures or 0) + 1
@@ -531,7 +620,15 @@ if not H.hooked then
 	pcall(RegisterEvent, "show", function() kick(false, "show") end)
 	pcall(RegisterEvent, "gfx_ok", function() kick(false, "gfx_ok") end)
 	if type(X4MPBridge) == "table" and type(X4MPBridge.on) == "function" then
-		X4MPBridge.on("status", function() kick(true, "status") end) -- a status change is never throttled
+		X4MPBridge.on("status", function(p)
+			if type(p) == "table" and p.state == "disconnected" then H.speeds = {} end
+			kick(true, "status") -- a status change is never throttled
+		end)
+		X4MPBridge.on("speeds", function(p) -- F23b
+			H.onSpeeds(p)
+			kick(false, "speeds")
+		end)
+		log("hud: target speed line on (topic x4mp.speeds)")
 	else
 		log("hud: bridge missing, the HUD will not update")
 	end

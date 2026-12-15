@@ -33,6 +33,7 @@ class GameGhostWorld final : public IGhostWorld {
   // M3-28 diag.dress_no_radar_no_known: the MD dress skips set_object_forced_radar_visible and set_known.
   void set_dress_skip_radar_known(bool skip) noexcept { skip_radar_known_ = skip; }
   void hint_velocities(std::span<const VelocityHint> hints) override;
+  void publish_speeds(std::string_view json) override;  // F23b
   void set_owner(std::uint64_t id, std::string_view owner) override;
   std::optional<ObjectState> read_state(std::uint64_t id) override;
   bool valid(std::uint64_t id) override { return api_.valid(id); }

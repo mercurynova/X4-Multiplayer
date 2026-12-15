@@ -222,6 +222,7 @@ void GhostDriver::unregister_ghost(Ghost& g) {
 void GhostDriver::hide(Ghost& g, const char* why) {
   if (g.local_id == 0) return;
   const std::uint64_t id = g.local_id;
+  speeds_.erase(id);  // F23b
   const RemoveOutcome r = world_ ? world_->remove(id) : RemoveOutcome::Failed;
   if (r == RemoveOutcome::Blocked) {
     ++counters_.blocked_removals;
@@ -244,6 +245,7 @@ void GhostDriver::hide(Ghost& g, const char* why) {
 void GhostDriver::drop_object(Ghost& g, const char* why) {
   ++counters_.invalid_dropped;
   log(kWarn, std::format("ghost object gone ({}): net={} label='{}' id={}; it respawns from the next sample", why, g.info.net_id, g.label, g.local_id));
+  speeds_.erase(g.local_id);  // F23b
   unregister_ghost(g);
   g.local_id = 0;
   g.sector_id = 0;
@@ -414,6 +416,10 @@ FrameStats GhostDriver::frame(std::int64_t now_us) {
   FrameStats fs;
   if (!world_) return fs;
   last_now_us_ = now_us;
+  if (!speeds_announced_) {
+    speeds_announced_ = true;
+    log(kInfo, "ghost speed readout on: replicated speeds go to the HUD as x4mp.speeds (<= 5 Hz, only on change); the velocity hint stays gated (F23b)");
+  }
   if (remove_all_ || !remove_queue_.empty()) process_removals();
   hint_batch_.clear();
 
@@ -493,6 +499,9 @@ FrameStats GhostDriver::frame(std::int64_t now_us) {
       }
       g.sector_id = sec;
     }
+
+    // F23b: the replicated speed for our own UI (HUD line), independent of the (gated) hint. "gated" = the object moves but its hint is zero right now.
+    speeds_.set(static_cast<double>(now_us) / 1e6, g.local_id, g.info.name, rp.speed_mps, g.hint_was_zero && rp.speed_mps > 0.5);
 
     // velocity hint (S13.2 mode c): the derivative of the rendered path, sent at 5 Hz as one batch per frame
     Vec3 v{};
@@ -587,6 +596,7 @@ FrameStats GhostDriver::frame(std::int64_t now_us) {
     world_->hint_velocities(hint_batch_);
     counters_.hints_sent += hint_batch_.size();
   }
+  if (const std::string_view speeds_json = speeds_.poll(static_cast<double>(now_us) / 1e6); !speeds_json.empty()) world_->publish_speeds(speeds_json);
   fs.tracked = static_cast<int>(ghosts_.size());
   return fs;
 }

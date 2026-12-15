@@ -202,6 +202,8 @@ struct AvatarsFeature::Impl final : av::IAvatarEnv {
     (void)ctx->platform.raise_lua("x4mp.avatars_vel", j.dump());
   }
 
+  void publish_speeds(std::string_view json) override { (void)ctx->platform.raise_lua("x4mp.speeds", std::string(json)); }  // F23b
+
   // ---- session ----
   bool net_ready() override {
     const auto& hub = av::avatar_hub();
