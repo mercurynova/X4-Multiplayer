@@ -276,6 +276,10 @@ public sealed partial class SaveService : ISessionModule, ISessionActorBound, ID
         if (node.IsAuthority)
         {
             _authority = node;
+            // F33b: the authority interns by value against the server's table (a re-host keeps it): replay it first, so it is merged before
+            // AuthorityAssign (sent by SendStartSaveInfo below) and long before RequestSave (the node is InGame by then). Empty table: nothing to send.
+            SendStringTableToAuthority(node);
+
             if (node.Phase == NodePhase.SyncingSave)
             {
                 SendStartSaveInfo(node); // also after a resume that was cut off while it downloaded

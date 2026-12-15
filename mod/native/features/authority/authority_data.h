@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -118,11 +119,6 @@ class SaveFileWatcher {
 std::vector<std::string> record_and_trim(const std::filesystem::path& ledger_file, const std::filesystem::path& save_dir,
                                          const std::string& name, std::size_t keep = 2);
 
-// F33: the highest string index the server holds after the plan's table is sent: never below what a re-hosted server already had.
-[[nodiscard]] constexpr std::uint32_t strings_after_plan(std::size_t plan_size, std::uint32_t server_floor) noexcept {
-  return plan_size > server_floor ? static_cast<std::uint32_t>(plan_size) : server_floor;
-}
-
 // F33b: a string (any kind) the server's table holds that this authority knows of, with its index.
 struct KnownString {
   std::uint8_t kind = 0;
@@ -176,12 +172,45 @@ inline bool note_server_string_floor(AuthorityState& state, std::uint32_t string
   return true;
 }
 
-// The plan's table was sent: the server now holds it plus whatever the floor says it held before. The lookups are replaced by the plan's strings.
-inline void note_plan_strings_sent(AuthorityState& state, const std::vector<x4mp::authority::StringDesc>& strings) {
+// F33b: one entry of the server's own table (replayed to the authority on attach). The first value per index wins, like the server's StringTable
+// (a clash is ignored); the counter rises to the highest index. True when the entry was new (the caller persists).
+inline bool merge_server_string(AuthorityState& state, const x4mp::authority::StringDesc& entry) {
+  if (entry.index == 0 || entry.value.empty() || entry.index == 0xFFFFFFFFu) return false;
+  for (const auto& k : state.known_strings) {
+    if (k.index == entry.index) return false;
+  }
+  state.known_strings.push_back({entry.kind, entry.value, entry.index});
+  state.string_count = std::max(state.string_count, entry.index);
+  return true;
+}
+
+// F33b: gives every string of the plan its server index and rewrites the plan's refs (sector owner_ref, player_faction_ref) to them. A (kind, value) the
+// server table already holds keeps its index; a new one is appended above the table (string_count + 1, recorded in known_strings). `plan.strings` becomes the
+// full table of the plan (indices = the server's); the entries that are NOT yet on the server are returned in index order (send them as one StringTableAdd,
+// nothing when empty). With an empty server table the result is the plan's own 1..N, unchanged. The caller restores `state` when sending fails.
+[[nodiscard]] inline std::vector<x4mp::authority::StringDesc> resolve_plan_strings(AuthorityState& state, GalaxyPlan& plan) {
+  for (const auto& k : state.known_strings) state.string_count = std::max(state.string_count, k.index);
+  std::map<std::uint32_t, std::uint32_t> remap;  // plan index -> server index
+  std::vector<x4mp::authority::StringDesc> to_send;
+  for (auto& s : plan.strings) {
+    std::uint32_t index = find_known_string(state.known_strings, s.kind, s.value);
+    if (index == 0) {
+      index = ++state.string_count;
+      state.known_strings.push_back({s.kind, s.value, index});
+      to_send.push_back({index, s.kind, s.value});
+    }
+    remap.emplace(s.index, index);
+    s.index = index;
+  }
+  const auto map_ref = [&](std::uint32_t ref) {
+    if (ref == 0) return ref;
+    const auto it = remap.find(ref);
+    return it == remap.end() ? ref : it->second;
+  };
+  for (auto& sec : plan.sectors) sec.owner_ref = map_ref(sec.owner_ref);
+  plan.player_faction_ref = map_ref(plan.player_faction_ref);
   state.strings_sent = true;
-  state.string_count = strings_after_plan(strings.size(), state.string_floor);
-  state.known_strings.clear();
-  for (const auto& str : strings) state.known_strings.push_back({str.kind, str.value, str.index});
+  return to_send;
 }
 
 }  // namespace x4mp::features::auth

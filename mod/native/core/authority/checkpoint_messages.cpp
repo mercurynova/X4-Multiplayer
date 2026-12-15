@@ -88,6 +88,20 @@ Payload encode_string_table_add(const std::vector<StringDesc>& strings) {
   return to_payload(fbb);
 }
 
+std::vector<StringDesc> parse_string_table_add(std::span<const std::uint8_t> payload) {
+  std::vector<StringDesc> out;
+  if (payload.empty()) return out;
+  flatbuffers::Verifier v(payload.data(), payload.size());
+  if (!v.VerifyBuffer<P::StringTableAdd>(nullptr)) return out;
+  const auto* m = flatbuffers::GetRoot<P::StringTableAdd>(payload.data());
+  if (m->entries() == nullptr) return out;
+  for (const auto* e : *m->entries()) {
+    if (e == nullptr || e->index() == 0 || e->value() == nullptr) continue;
+    out.push_back({e->index(), static_cast<std::uint8_t>(e->kind()), e->value()->str()});
+  }
+  return out;
+}
+
 std::optional<RequestSaveInfo> parse_request_save(std::span<const std::uint8_t> payload) {
   if (payload.empty()) return std::nullopt;
   flatbuffers::Verifier v(payload.data(), payload.size());

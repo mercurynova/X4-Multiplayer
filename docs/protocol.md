@@ -813,7 +813,7 @@ Wire behaviour that integration (M3-14) pinned down; the first three were bugs t
   is set for the host, and the wingman bots can find their target by the ghost name.
 - **String-table delivery.** `StringTableAdd` reaches a client node from `Matching` on (the catch-up string snapshot is taken while the node is still `Matching`; the move to
   `CatchingUp` is queued behind it). A resume with no journal position (`ClientHello.last_journal_seq == 0`) in `InGame` gets the whole table again; a resume inside
-  `CatchingUp` with no position restarts the catch-up from the node's checkpoint. Duplicates are harmless on the node (the table is idempotent).
+  `CatchingUp` with no position restarts the catch-up from the node's checkpoint. Duplicates are harmless on the node (the table is idempotent). The authority node gets the table too (F33b): on every attach, before `AuthorityAssign`, if it is not empty, so a re-hosted authority maps its plan's strings onto the server's indices by value instead of assuming 1..N.
 - **`NodeStats`.** `udp_active`, `udp_rx_loss_pct` and `ghosts` are filled by the mod now (they were declared and never set), and `rx_bytes_per_s` / `tx_bytes_per_s` count the
   UDP datagrams too (they were TCP only, so a client with the lane up reported ~0). The admin API's `NodeStatsDto` carries `udpActive`, `udpRxLossPct`, `ghosts` (the player
   detail page shows "Realtime lane: UDP / TCP" and "Ghosts shown").
@@ -1311,7 +1311,7 @@ carries `request_key` (idempotency), which is not repeated below.
 | 0x0111 | ManifestReport | N→S | Ctl | checkpoint_id, total, matched, matched_tiebreak_owner/idcode, unmatched, ambiguous, universe_id_equal, unmatched_sample[], duration_ms |
 | 0x0112 | AuthorityAssign | S→N | Ctl | grant, reason, checkpoint_id, next_net_id, string_table_next |
 | 0x0113 | GalaxyMetadata | A→S, S→N | Ctl | save_sha256, sectors[index, macro, cluster_macro, name, owner_ref, galaxy_pos], links[from, to, kind, from_pos, to_pos] |
-| 0x0114 | StringTableAdd | A→S, S→N, S→A | Ctl | entries[index, kind, value] |
+| 0x0114 | StringTableAdd | A→S, S→N, S→A | Ctl | entries[index, kind, value]. S→A (F33b): the whole table is replayed to the authority on attach when it is not empty (a re-host), ahead of AuthorityAssign; the authority merges it and sends its plan strings by value |
 | 0x0115 | GalaxySummary | A→S | Ctl | per-sector ship counts by class, station count (0.2 Hz; feeds the GUI galaxy map) |
 | 0x0116 | ServerSettingsUpdate | S→N | Ctl | version (ulong), entries[key, value] (strings). The **full** set of node-relevant live settings (`PushToNodes`), sent right after Welcome/SessionState/roster and whenever one changes. Value text: strings and enum names unquoted, other JSON raw (`true`, `30`). Nodes ignore a lower version than they hold. |
 | 0x0118 | LeaveSaveRequest | A→S | Ctl | kind (0 Disconnect, 1 Exit to main menu, 2 Quit). F24 / ADR-054: the authority is about to leave on purpose with its universe loaded; the server takes a checkpoint with `SaveReason.Leave` first. Authority role, node phase InGame only |
