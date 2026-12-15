@@ -88,6 +88,9 @@ public sealed class SaveServer : IAsyncDisposable
             $"--X4MP:Net:NodeTcpEndpoint=127.0.0.1:{tcp}",
             "--X4MP:Net:MaxConnectionsPerIp=64",
             "--X4MP:Net:MaxPlayers=32",
+            // The shared fixtures join players in bursts; the default global bucket (20/s) refused some of them on a
+            // fast runner (HandshakeRejected RateLimited). Test setup only: the limiter itself is tested in NodeGatewayTests.
+            "--X4MP:Net:HandshakesPerSecond=1000",
             "--X4MP:Session:TickIntervalMs=50",
         };
         args.AddRange(settings);
