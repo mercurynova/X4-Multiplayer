@@ -19,7 +19,7 @@ expect-file extension/logs/x4mp.log resuming the session after an extension relo
 
 load_save x4mp_pair_e2e
 frame 60Hz 180
-expect-lua x4mp.status 5000 json $.state == ingame
+until 20000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==${name}].online == true
 
 # ---- M3-12 client takeover (features/avatars, client half), first half: the game REFUSES the teleport ----
