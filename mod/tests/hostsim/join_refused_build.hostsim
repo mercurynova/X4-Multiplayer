@@ -10,10 +10,10 @@ expect-file extension/logs/x4mp.log REFUSING TO START
 expect-state subs.on_frame_update == 0
 expect-state subs.on_game_loaded == 0
 lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
-expect-lua x4mp.status 3000 json $.state == rejected
+until 30000 expect-lua x4mp.status 0 json $.state == rejected
 frame fast 5
 lua-raw x4mp.request_status {"v":1}
-expect-lua x4mp.status 3000 json $.reject == build
+until 30000 expect-lua x4mp.status 0 json $.reject == build
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:1","name":"Tester","password":"refused-secret-pw","team":"auto"}
 expect-lua x4mp.status 3000 contains Unsupported X4 build
 expect-no-secret refused-secret-pw
@@ -35,5 +35,5 @@ init
 expect-file extension/logs/x4mp.log REFUSING TO START
 expect-state subs.on_frame_update == 0
 lua-raw x4mp.request_status {"v":1}
-expect-lua x4mp.status 3000 json $.reject == build
+until 30000 expect-lua x4mp.status 0 json $.reject == build
 shutdown

@@ -93,9 +93,11 @@ internal sealed class UploadSession : IDisposable
     public Task Finished { get; set; } = Task.CompletedTask;
 
     /// <summary>
-    /// Workers of earlier uploads of the same part that must have fully ended (file closed) before this one opens the file. Without it a resume
-    /// that arrives right after the kill (before the old worker unwound, typically a kill before the first chunk) hit a sharing violation and was
-    /// answered <c>Aborted</c> ("storage error"), which the authority reports as a refused upload.
+    /// Workers of earlier uploads of the same part file that must have fully ended (file closed) before this one opens the file. Without it a
+    /// resume that arrives right after the kill (before the old worker unwound, typically a kill before the first chunk) hit a sharing violation and
+    /// was answered <c>Aborted</c> ("storage error"), which the authority reports as a refused upload. The service collects them by part path, so
+    /// this also covers the disconnect path: the dropped socket aborted the old upload and removed it from the service's table, but its worker
+    /// may still be unwinding when the reconnected authority sends the next <c>SaveUploadBegin</c>.
     /// </summary>
     public IReadOnlyList<Task> WaitFor { get; init; } = [];
 

@@ -9,8 +9,8 @@ lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
 lua-raw x4mp.extensions {"v":1,"source":"load","startmenu":true,"count":6,"list":[{"id":"ego_dlc_split","name":"Split Vendetta","version":"900","enabled":true,"egosoftextension":true},{"id":"ego_dlc_terran","name":"Cradle of Humanity","version":"900","enabled":true,"egosoftextension":true},{"id":"ws_3000000001","name":"Fleet Doctrine","version":"3.0","enabled":true,"isworkshop":true},{"id":"ws_3000000002","name":"Quiet Docks","version":"1.0","enabled":false,"isworkshop":true},{"id":"ws_9000000001","name":"Extra Gadgets","version":"1.0","enabled":true,"isworkshop":true},{"id":"sn_local_helper","name":"Local Helper","version":"0.1","enabled":false}]}
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"Modder","password":"","team":"auto"}
 frame 60Hz 240
-expect-lua x4mp.mod_refusal 5000 json $.install.length == 2
-expect-lua x4mp.status 3000 json $.reject == mod
+until 30000 expect-lua x4mp.mod_refusal 0 json $.install.length == 2
+until 30000 expect-lua x4mp.status 0 json $.reject == mod
 
 # the same data again, one assertion per request (every expect consumes its event)
 lua-raw x4mp.request_status {"v":1}

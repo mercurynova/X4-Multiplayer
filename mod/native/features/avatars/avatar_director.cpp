@@ -6,6 +6,7 @@
 #include <format>
 
 #include "core/ghost/hint_gate.h"
+#include "core/ghost/math.h"
 #include "x4mp/wire.h"
 
 namespace x4mp::features::avatars {
@@ -25,6 +26,7 @@ constexpr double kGuardHotS = 2.0;
 constexpr double kGuardLogS = 5.0;
 constexpr double kGuardMinM = 30.0;
 constexpr double kGuardSpeedS = 0.3;
+constexpr double kGuardZoneCellM = 64'000.0;  // F34
 constexpr double kRecordMoveM = 5.0;
 constexpr std::int64_t kMaxClockSkewUs = 2'000'000;
 
@@ -63,6 +65,7 @@ struct AvatarDirector::Avatar {
   double next_guard = 0;              // M3-34 engine guard: next read-back of the game's pose
   double guard_hot_until = 0;
   double last_guard_log = -1e9;
+  double last_cell_log = -1e9;
   double next_inert = 0;
   double last_inert_s = -1e9;         // when ActivateObject(false) was last called (M3-28 inert throttle)
   double next_snap = 0;
@@ -848,7 +851,18 @@ void AvatarDirector::guard(Avatar& av, bool parked) {
     speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
   }
   const double tol = kGuardMinM + speed * kGuardSpeedS;
-  const bool moved = other_sector || d > tol;
+  // F34: a read-back off by whole 64 km zone cells (every logged distance was 64 km x sqrt(n), steady at speed 0, nothing seen to move) is a frame
+  // mismatch of the read: no repair, no velocity zeroing, no calm restart, only a counter and a log line
+  const bool cell_offset = !other_sector && d > tol && ghost::is_whole_cell_offset({p.x - av.last_set.x, p.y - av.last_set.y, p.z - av.last_set.z}, kGuardZoneCellM, tol);
+  const bool moved = other_sector || (d > tol && !cell_offset);
+  if (cell_offset) {
+    ++stats_.engine_cell_offset;
+    if (now_s_ - av.last_cell_log >= kGuardLogS) {  // own timestamp: must not mute a real move's line
+      av.last_cell_log = now_s_;
+      env_.log(LogLevel::Info, std::format("avatars: engine guard: avatar of player {} (net_id {}): read-back is {:.1f} m from where it was placed = a whole number of {:.0f} m zone cells: a frame mismatch of the read, ignored (read {:.1f},{:.1f},{:.1f} placed {:.1f},{:.1f},{:.1f}; total {})",
+                                           av.rec.player_id, av.rec.net_id, d, kGuardZoneCellM, p.x, p.y, p.z, av.last_set.x, av.last_set.y, av.last_set.z, stats_.engine_cell_offset));
+    }
+  }
   if (!moved && !hw) return;
   if (moved) ++stats_.engine_moved;
   if (hw) ++stats_.engine_highway;

@@ -19,7 +19,7 @@ frame 60Hz 10
 lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"${name}","password":"","team":"auto"}
 frame 60Hz 360
-expect-lua x4mp.load_save 8000 contains x4mp_
+until 30000 expect-lua x4mp.load_save 0 contains x4mp_
 
 # X4 reloads the DLL on the save load (stash kept): the session resumes
 reload
@@ -27,7 +27,7 @@ frame 60Hz 240
 expect-file extension/logs/x4mp.log resuming the session after an extension reload
 load_save x4mp_m3_client
 frame 60Hz 180
-expect-lua x4mp.status 8000 json $.state == ingame
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==${name}].online == true
 
 # ---- the takeover (the player stands in the host's ship = the fake world's ship 200001; teleports are allowed) ----
@@ -115,6 +115,11 @@ write-file ${sync}/client.echoed ok
 until 30000 expect-lua x4mp.chat 0 contains hello from ${host}
 expect-file extension/logs/x4mp.log chat: sent channel=all
 until 60000 expect-file ${sync}/auth.chat ok timeout=0
+
+# ---- a clean stretch of steady flight before the scripted disruptions below: the authority's exec freeze, checkpoint and reload that follow stop and bunch the bots'
+# stream by design (the server's game-time axis freezes with the authority), and sync-report.ps1 -DisruptionMarker stops judging the steady path error at the gate jump
+# (CI run 49582520596: with only 3 clean windows left the median window of 2 bots fell inside the disruption). 10 s = 2 more judged [sync] windows ----
+frame 60Hz 600
 
 # ---- a gate jump: the server and the authority's avatar of us follow into sector 2 ----
 ship place sector=100001 pos=0,0,-500

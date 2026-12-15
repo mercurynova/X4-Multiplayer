@@ -16,13 +16,17 @@
 //   N;                         the ship-only answer (control "ship", close-out A item 3): MD has no player ship right now
 // Fields never contain '|' or ';' (MD cannot escape them; a record with the wrong field count is dropped and counted).
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/authority/checkpoint_messages.h"
@@ -66,9 +70,8 @@ class MdCollector {
 struct GalaxyPlan {
   std::vector<x4mp::authority::SectorDesc> sectors;  // index 1.., owner_ref = string index of the owner faction (0 none)
   std::vector<x4mp::authority::LinkDesc> links;      // one entry per unordered pair
-  std::vector<x4mp::authority::StringDesc> strings;  // factions + the ship macro; indices are stable per plan
+  std::vector<x4mp::authority::StringDesc> strings;  // the factions (F33: never the ship macro, the self-spawn appends it); indices are stable per plan
   std::uint32_t player_faction_ref = 0;
-  std::uint32_t ship_macro_ref = 0;
   std::uint16_t ship_sector = 0;  // sector index of the ship, 0 = unknown
 };
 // An empty sector list (nothing collected) gives an empty plan; the caller must treat that as "no galaxy".
@@ -116,6 +119,34 @@ class SaveFileWatcher {
 std::vector<std::string> record_and_trim(const std::filesystem::path& ledger_file, const std::filesystem::path& save_dir,
                                          const std::string& name, std::size_t keep = 2);
 
+// F33b: a string (any kind) the server's table holds that this authority knows of, with its index.
+struct KnownString {
+  std::uint8_t kind = 0;
+  std::string value;
+  std::uint32_t index = 0;
+};
+
+[[nodiscard]] inline std::uint32_t find_known_string(const std::vector<KnownString>& known, std::uint8_t kind, const std::string& value) noexcept {
+  for (const auto& k : known) {
+    if (k.kind == kind && k.value == value) return k.index;
+  }
+  return 0;
+}
+
+// (kind, value) as a string index the server knows: one already sent, else appended above `string_count` through `send` (one StringTableAdd
+// entry). Returns 0, with `known` and `string_count` untouched, when `send` fails (or `value` is empty): the caller must retry later and never
+// use 0 as a reference. Shared by the ship macro and the avatars' macros / factions (one source of truth, F33b).
+inline std::uint32_t append_string(std::vector<KnownString>& known, std::uint32_t& string_count, std::uint8_t kind, const std::string& value,
+                                   const std::function<bool(const std::vector<x4mp::authority::StringDesc>&)>& send) {
+  if (value.empty()) return 0;
+  if (const auto index = find_known_string(known, kind, value); index != 0) return index;
+  const std::uint32_t index = string_count + 1;
+  if (!send({{index, kind, value}})) return 0;
+  string_count = index;
+  known.push_back({kind, value, index});
+  return index;
+}
+
 // ---- stash state ---------------------------------------------------------------------------------------------------------------------
 struct AuthorityState {
   std::uint32_t next_net_id = 1;
@@ -123,11 +154,63 @@ struct AuthorityState {
   std::uint32_t host_net_id = 0;       // M3-14: the net id of the host's own ship (the self-spawn); PlayerState carries it so the server drives that entity
   bool strings_sent = false;           // StringTableAdd already sent in this session
   std::uint32_t string_count = 0;      // highest string index the server holds (a later self-spawn adds its macro after it)
+  std::uint32_t string_floor = 0;      // F33: highest index the server already held at this join (AuthorityAssign.string_table_next - 1); survives the load's DLL reload
+  std::vector<KnownString> known_strings;  // F33b: every (kind, value, index) this session sent; persisted because the load's DLL reload would lose the lookups and re-append every value
   std::uint64_t checkpoints = 0;       // stored in this session (informational)
   std::vector<std::uint8_t> loaded_sha;  // the save this game runs (a loaded session save, or our newest stored checkpoint); empty = unknown
 
   [[nodiscard]] std::string to_json() const;
   [[nodiscard]] static AuthorityState from_json(std::string_view text);  // tolerant: bad text -> defaults
 };
+
+// AuthorityAssign.string_table_next: the server holds indices up to next-1 (restored table after a re-host). Raises the floor and the counter, never lowers
+// them. True when something changed (the caller persists: the DLL reloads between this message and the checkpoint).
+inline bool note_server_string_floor(AuthorityState& state, std::uint32_t string_table_next) noexcept {
+  if (string_table_next <= 1 || string_table_next == 0xFFFFFFFFu) return false;
+  state.string_floor = std::max(state.string_floor, string_table_next - 1);
+  state.string_count = std::max(state.string_count, state.string_floor);
+  return true;
+}
+
+// F33b: one entry of the server's own table (replayed to the authority on attach). The first value per index wins, like the server's StringTable
+// (a clash is ignored); the counter rises to the highest index. True when the entry was new (the caller persists).
+inline bool merge_server_string(AuthorityState& state, const x4mp::authority::StringDesc& entry) {
+  if (entry.index == 0 || entry.value.empty() || entry.index == 0xFFFFFFFFu) return false;
+  for (const auto& k : state.known_strings) {
+    if (k.index == entry.index) return false;
+  }
+  state.known_strings.push_back({entry.kind, entry.value, entry.index});
+  state.string_count = std::max(state.string_count, entry.index);
+  return true;
+}
+
+// F33b: gives every string of the plan its server index and rewrites the plan's refs (sector owner_ref, player_faction_ref) to them. A (kind, value) the
+// server table already holds keeps its index; a new one is appended above the table (string_count + 1, recorded in known_strings). `plan.strings` becomes the
+// full table of the plan (indices = the server's); the entries that are NOT yet on the server are returned in index order (send them as one StringTableAdd,
+// nothing when empty). With an empty server table the result is the plan's own 1..N, unchanged. The caller restores `state` when sending fails.
+[[nodiscard]] inline std::vector<x4mp::authority::StringDesc> resolve_plan_strings(AuthorityState& state, GalaxyPlan& plan) {
+  for (const auto& k : state.known_strings) state.string_count = std::max(state.string_count, k.index);
+  std::map<std::uint32_t, std::uint32_t> remap;  // plan index -> server index
+  std::vector<x4mp::authority::StringDesc> to_send;
+  for (auto& s : plan.strings) {
+    std::uint32_t index = find_known_string(state.known_strings, s.kind, s.value);
+    if (index == 0) {
+      index = ++state.string_count;
+      state.known_strings.push_back({s.kind, s.value, index});
+      to_send.push_back({index, s.kind, s.value});
+    }
+    remap.emplace(s.index, index);
+    s.index = index;
+  }
+  const auto map_ref = [&](std::uint32_t ref) {
+    if (ref == 0) return ref;
+    const auto it = remap.find(ref);
+    return it == remap.end() ? ref : it->second;
+  };
+  for (auto& sec : plan.sectors) sec.owner_ref = map_ref(sec.owner_ref);
+  plan.player_faction_ref = map_ref(plan.player_faction_ref);
+  state.strings_sent = true;
+  return to_send;
+}
 
 }  // namespace x4mp::features::auth

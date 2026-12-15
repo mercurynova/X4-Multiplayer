@@ -166,8 +166,9 @@ try {
         Write-Host "=== sync-report: $($r.Name) ===" -ForegroundColor Cyan
         $rep = Join-Path $tmp ('sync-report-' + ($r.Name -replace '\W', '_') + '.txt')
         # CI limits: the product targets (0.2 ms, 10 lines/s) are in the script defaults; this machine class gets a little room. The ghost windows with the
-        # authority flying circles are judged strictly (path error), because that is deterministic.
-        $p = Start-P $psHost @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $syncReport, '-Log', $r.Log, '-Strict', '-HostSim', '-MaxModP95Ms', "$MaxModP95Ms", '-MaxLogRate', "$MaxLogRate", '-MaxLatP95', '400') $rep
+        # authority flying circles are judged strictly (path error), because that is deterministic. The marker is the client's gate jump (m3_client.hostsim): from there
+        # the authority freezes (exec), saves and reloads on purpose, which stops / bunches the bots' stream, so those [sync] windows are not judged for the steady path error.
+        $p = Start-P $psHost @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $syncReport, '-Log', $r.Log, '-Strict', '-HostSim', '-MaxModP95Ms', "$MaxModP95Ms", '-MaxLogRate', "$MaxLogRate", '-MaxLatP95', '400', '-DisruptionMarker', 'selfship: teleport state, sector 2') $rep
         if (-not $p.WaitForExit(60000)) { & taskkill /PID $p.Id /T /F *> $null; throw "sync-report for $($r.Name) did not finish" }
         $p.WaitForExit()
         Get-Content $rep | ForEach-Object { Write-Host "  $_" }

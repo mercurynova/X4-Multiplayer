@@ -334,6 +334,11 @@ Send: both mod logs and the server log of steps 1, 4 and 5, the clock time of ea
 
 ## 634655 smoke test (backlog E20: X4 hotfix build, self-built X4Native; two PCs: Alice = authority, Bob = client)
 
+> **Status (2026-12-07): PASSED** on two PCs, no privacy notice shown. New findings F33 (wrong ship type after a re-host) and
+> F34 (engine guard, round distances): [results](spikes/session-4-2026-12-07-results.md).
+
+**F33b re-test (after the F33b fix is in the build; add to the re-host step of this test):** make the galaxy gain a faction before the re-host (for example let a sector change owner, or start the second session with a different set of owners than the first), then re-host: Alice leaves with the planned leave, Bob takes over the same session as the authority. Check on Bob (new authority) and on Alice (client): sector owner names on the map are right, the host ship ghost has the right type, and the server log shows no string-table conflict (`Conflicts` stays 0). The mod log of the new authority should show `authority: the server's string table was merged` right after the join, before its first checkpoint.
+
 What changed: X4 9.00 hotfix build 634655 replaced 611726 on both PCs. The mod now pins `900-634655` and ships an X4Native
 we built from the upstream 634655 commit (no official release yet). Nothing else in the mod changed, so this only checks
 that the new base loads and a normal session still works. About 20 minutes.

@@ -196,11 +196,16 @@ void GhostFeature::report(host::HostContext& ctx, std::int64_t) {
   frame_cost_us_.clear();
   frame_cost_max_us_ = 0;
   // M3-34: the engine guard's totals, one line, only when the totals changed (the engine touched one of our objects)
-  if (k.engine_moved + k.engine_sector + k.engine_highway != last_guard_hits_) {
-    last_guard_hits_ = k.engine_moved + k.engine_sector + k.engine_highway;
+  // The cell-offset total grows on every guard read while a steady offset lasts, so it does not trigger the line by itself except the first time it
+  // becomes non-zero (the evidence stays visible; the per-object lines are rate limited in the driver); it is always shown when the line prints.
+  const std::uint64_t engine_hits = k.engine_moved + k.engine_sector + k.engine_highway;
+  const bool first_cell_offset = k.engine_cell_offset != 0 && !cell_offset_reported_;
+  if (engine_hits != last_guard_hits_ || first_cell_offset) {
+    last_guard_hits_ = engine_hits;
+    if (k.engine_cell_offset != 0) cell_offset_reported_ = true;
     ctx.log.raw(Cat::Ghost, Level::Info,
-                std::format("[sync] engine guard: ghosts moved by the game={} into another sector={} in a highway context={} (reads {})", k.engine_moved,
-                            k.engine_sector, k.engine_highway, k.guard_reads));
+                std::format("[sync] engine guard: ghosts moved by the game={} into another sector={} in a highway context={} read-back off by whole zone cells (ignored)={} (reads {})",
+                            k.engine_moved, k.engine_sector, k.engine_highway, k.engine_cell_offset, k.guard_reads));
   }
 }
 

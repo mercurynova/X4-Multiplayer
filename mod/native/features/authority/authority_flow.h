@@ -111,7 +111,7 @@ class AuthorityFlow {
   void maybe_spawn(host::HostContext& ctx);
   void step_ship_wait(host::HostContext& ctx);
   void schedule_reask() noexcept;
-  [[nodiscard]] std::uint32_t late_ship_macro_ref(host::HostContext& ctx, const std::string& macro);
+  [[nodiscard]] std::uint32_t late_ship_macro_ref(const std::string& macro);
   // `server_may_have_stored`: the upload was fully sent and only the answer is missing (see step_uploading): the pending ledger entry then stays.
   void fail(host::HostContext& ctx, const std::string& why, bool server_may_have_stored = false);
   void persist() const;
@@ -140,6 +140,7 @@ class AuthorityFlow {
   std::uint64_t counted_stored_ = 0;
   std::uint64_t stored_total_ = 0;
   bool spawn_due_ = false;
+  bool spawn_macro_warned_ = false;  // the "ship macro not sent, retrying" warning was logged for this spawn attempt (no per-frame spam)
   // The ship was unknown when the checkpoint finished: ask MD (x4mp.auth_collect {"ship_only":true}) when the player sits (seat edge).
   bool ledger_noted_ = false;  // this upload's checkpoint is in the avatar ledger as PENDING (set by note_checkpoint_in_ledger(true), cleared once it is confirmed, dropped or left pending)
   bool ship_wait_ = false;
@@ -151,14 +152,6 @@ class AuthorityFlow {
   int ask_wait_frames_ = 0;     // frames until the next ask
   int ask_backoff_frames_ = 0;  // the back-off after an "MD has no ship" answer while the game says the player sits
   bool late_ship_ = false;            // spawn_ship_ came from a retry (not from the checkpoint's own collection)
-  bool spawn_strings_fresh_ = false;  // the plan's string table was sent with THIS checkpoint (its refs are the server's)
-  std::vector<std::pair<std::string, std::uint32_t>> sent_macros_;  // macro strings already in the server's table (memory only)
-  struct KnownString {
-    std::uint8_t kind = 0;
-    std::string value;
-    std::uint32_t index = 0;
-  };
-  std::vector<KnownString> known_strings_;  // every string (any kind) the server's table holds that this flow knows of (memory only)
   bool ghosts_cleaned_ = true;                        // M3-13: the pre-SaveGame hygiene check's verdict, sent as SaveUploadBegin.ghosts_cleaned
   std::vector<avatars::Record> manifest_avatars_;     // M3-11: the avatars as of SaveGame, for the manifest
   std::optional<ShipRec> spawn_ship_;
