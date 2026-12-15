@@ -376,6 +376,22 @@ Send: both mod logs, the server log, the clock time of each Disconnect/join/re-h
 
 ---
 
+## F23b speed readout (two PCs: Alice = authority, Bob = client; both directions)
+
+What changed: the velocity hint of a remote player's ship stays gated (zero above 1000 m/s, for 0.6 s after a sector change / spawn / snap, and while braking hard), so the game's own target info shows 0 m/s then. The HUD line at the top right now adds a second line `[MP] <name>  <n> m/s` when your current target is another player's ship: the TRUE replicated speed, independent of the hint. Log line at start: `ghost speed readout on` (Bob) / `avatars: speed readout on` (Alice) and `hud: target speed line on`.
+
+1. **Normal speed.** Alice flies at 100 to 400 m/s, Bob targets Alice's ship (the ghost) and watches the HUD; then the other way round (Alice targets Bob's avatar). **Expected:** the second line shows the name and a speed within a few percent of what the pilot's own speedometer shows; with no target, or a non-MP target (a station, an NPC ship), only the status line shows.
+2. **Travel speed above 1000 m/s.** Alice engages travel drive (several km/s), Bob keeps her targeted. **Expected:** the game's target info says 0 m/s (that is the gated hint, unchanged) but the HUD line shows the travel speed (compare Alice's speedometer); no icon flicker or engine guard bursts beyond what F32 allowed.
+3. **Hard brake.** Alice brakes hard from travel speed to a stop. **Expected:** the HUD number falls to about 0 within a second or so and follows her speedometer; the map icon stays smooth (F23c).
+4. **After a gate / sector change.** Alice takes a gate (or a superhighway exit) with Bob targeting her. **Expected:** the line may blank for a moment (the target changes sector) and comes back; for the first 0.6 s the game's own target info shows 0 m/s while the HUD line already shows the speed.
+5. **Match speed (vanilla).** Below 1000 m/s, Bob uses the vanilla "match speed" on Alice's ship. **Expected:** it works as before (the hint is untouched); with the HUD number Bob can also match by eye at travel speed.
+   Also target Bob's PARKED avatar (Bob disconnected, "(offline)"): the line reads `[MP] Bob  0 m/s`, it does not disappear.
+6. **Modes (optional).** With `hudMode` set to `notify` or `off` (user data `__X4MP_USER.hudMode`) there is no frame and no second line; the Lua tests cover this, so only check it if the setting is at hand.
+
+Send: both mod logs (`ghost speed readout` / `speed readout` lines), the HUD number vs the pilot's speedometer at the four moments with clock times, whether the target info showed 0 m/s at travel speed, anything odd about the line (flicker, wrong name, stale number after the target is gone).
+
+---
+
 ## Sitting 2: real X4 = authority, FakeNode wingmen (one PC)
 
 **2.0 Start** (window 1): `powershell -ExecutionPolicy Bypass -File tools\session4\start-fake-clients.ps1 -SaveName save_004 -Wingmen 3` (`-Target` = the name you host with, default `Tester`). It starts the server, uploads the save, creates and starts the session, prints the in-game admin password (`x4mp-host-test`), then **waits until the session runs and your ship exists** before it starts the wingmen (the real authority can only place their avatars next to your ship).

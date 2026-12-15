@@ -32,6 +32,7 @@
 #include "core/ghost/interpolator.h"
 #include "core/ghost/registry.h"
 #include "core/ghost/replication.h"
+#include "core/ghost/speed_readout.h"
 #include "core/ghost/sync_stats.h"
 
 namespace x4mp::features::ghosts {
@@ -71,6 +72,8 @@ class IGhostWorld {
   // Name, owner-independent attributes the game needs a script for: label, minimum hull percent, known + radar.
   virtual void dress(std::uint64_t id, std::string_view label, int min_hull_percent) = 0;
   virtual void hint_velocities(std::span<const VelocityHint> hints) = 0;
+  // F23b: the replicated speeds of the ghosts as one JSON line (core/ghost SpeedReadout), for the HUD. Default: nothing (fakes).
+  virtual void publish_speeds(std::string_view /*json*/) {}
   // M3-34: what the GAME says about the object right now (sector, sector-local pose, whether it is in a highway context). nullopt = the world cannot read
   // it (the default: fakes, an old game). The engine guard compares it with the pose we placed: a difference means the engine moved our object.
   struct ObjectState {
@@ -316,6 +319,8 @@ class GhostDriver {
   std::vector<Ghost> ghosts_;
   std::vector<std::uint64_t> remove_queue_;  // local ids of records erased by messages: removed on the next frame
   std::vector<VelocityHint> hint_batch_;
+  ghost::SpeedReadout speeds_{"ghost"};  // F23b
+  bool speeds_announced_ = false;
   DriverCounters counters_;
   bool dirty_ = false;
   bool adopt_pending_ = false;

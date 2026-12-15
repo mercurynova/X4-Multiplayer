@@ -3,6 +3,8 @@
 // after a reload (no duplicates), 20 reloads.
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <string>
 #include <tuple>
 
 #include <catch2/catch_test_macros.hpp>
@@ -909,4 +911,74 @@ TEST_CASE("F32: an engine guard hit restarts the calm period: no hint before the
   CHECK_FALSE(early_hint);
   CHECK(first_hint_after_s >= 1.4);  // and the hint does come back once the data is calm again
   CHECK(first_hint_after_s < 4.0);
+}
+
+// F23b: the HUD gets the TRUE replicated speed even where the velocity hint is gated to zero.
+namespace {
+double last_published_speed(const FakeWorld& w, int* gated = nullptr, std::string* name = nullptr) {
+  if (w.speed_log.empty()) return -1.0;
+  const std::string& j = w.speed_log.back();
+  const auto s = j.find("\"s\":");
+  if (s == std::string::npos) return -1.0;
+  if (gated) *gated = j.find("\"g\":1") != std::string::npos ? 1 : 0;
+  if (name) {
+    const auto n = j.find("\"n\":\"");
+    *name = j.substr(n + 5, j.find('"', n + 5) - (n + 5));
+  }
+  return std::atof(j.c_str() + s + 4);
+}
+}  // namespace
+
+TEST_CASE("F23b: the published speed is the replicated one: 4800 m/s with the hint zero is flagged gated, 300 m/s with a hint is not", "[ghosts][driver][f23b]") {
+  Rig fast;
+  fast.add(11, line_track(4800), Rig::info(11, 2, "Pax", 2));
+  fast.run(3.0);
+  REQUIRE(fast.world.only() != nullptr);
+  CHECK(ghost::length(fast.world.only()->velocity) == 0.0);  // the hint stays gated, as before
+  int gated = -1;
+  std::string who;
+  const double sp = last_published_speed(fast.world, &gated, &who);
+  CHECK(std::abs(sp - 4800.0) < 100.0);
+  CHECK(gated == 1);
+  CHECK(who == "Pax");
+
+  Rig slow;
+  slow.add(11, line_track(300), Rig::info(11, 2, "Pax", 2));
+  slow.run(3.0);
+  REQUIRE(slow.world.only() != nullptr);
+  CHECK(std::abs(ghost::length(slow.world.only()->velocity) - 300.0) < 3.0);
+  const double sp2 = last_published_speed(slow.world, &gated);
+  CHECK(std::abs(sp2 - 300.0) < 10.0);
+  CHECK(gated == 0);
+}
+
+TEST_CASE("F23b: a standing (parked) ghost stays in the speed readout as 0 m/s past the stale time", "[ghosts][driver][f23b]") {
+  Rig r;
+  r.add(11, line_track(0.0), Rig::info(11, 2, "Pax", 2));
+  r.run(5.0);
+  REQUIRE_FALSE(r.world.speed_log.empty());
+  int gated = -1;
+  std::string who;
+  CHECK(last_published_speed(r.world, &gated, &who) == 0.0);
+  CHECK(gated == 0);
+  CHECK(who == "Pax");
+  const std::size_t n = r.world.speed_log.size();
+  r.run(3.0);  // the heartbeat keeps repeating it: the entry did not go stale
+  CHECK(r.world.speed_log.size() > n);
+  CHECK(last_published_speed(r.world) == 0.0);
+}
+
+TEST_CASE("F23b: the speed readout is rate limited and quiet at a steady speed", "[ghosts][driver][f23b]") {
+  Rig r;
+  r.add(11, line_track(300), Rig::info(11, 2, "Pax", 2));
+  r.run(3.0);
+  const std::size_t before = r.world.speed_log.size();
+  r.run(10.0);  // steady speed: only the 2 s heartbeat
+  const std::size_t sent = r.world.speed_log.size() - before;
+  CHECK(sent <= 7);
+  CHECK(sent >= 3);
+  // the hint rate is not touched
+  const int hints = r.world.hints_total;
+  r.run(2.0);
+  CHECK(r.world.hints_total - hints >= 8);
 }

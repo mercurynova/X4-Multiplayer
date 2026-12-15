@@ -66,6 +66,7 @@ struct AvatarDirector::Avatar {
   double guard_hot_until = 0;
   double last_guard_log = -1e9;
   double last_cell_log = -1e9;
+  bool speed_fed = false;             // F23b: drive() put a measured speed into the readout this frame
   double next_inert = 0;
   double last_inert_s = -1e9;         // when ActivateObject(false) was last called (M3-28 inert throttle)
   double next_snap = 0;
@@ -793,7 +794,11 @@ void AvatarDirector::drive(Avatar& av, std::int64_t server_now_us) {
     }
   } else if (av.vel.valid()) {
     const auto gv = av.vel.velocity();
-    av.gate.speed(now_s_, std::sqrt(gv.x * gv.x + gv.y * gv.y + gv.z * gv.z));
+    const double gsp = std::sqrt(gv.x * gv.x + gv.y * gv.y + gv.z * gv.z);
+    av.gate.speed(now_s_, gsp);
+    // F23b: the replicated speed for our own UI (HUD line), independent of the (gated) hint. gated = it moves but its hint is zero right now.
+    speeds_.set(now_s_, av.local_id, av.rec.name, gsp, !av.hint_nonzero && gsp > 0.5);
+    av.speed_fed = true;
   }
   const bool same = av.have_last_set && !sector_changed && distance_m(p, av.last_set) < 1e-4 && p.yaw == av.last_set.yaw && p.pitch == av.last_set.pitch &&
                     p.roll == av.last_set.roll;
@@ -916,6 +921,10 @@ void AvatarDirector::step(double now_s, std::int64_t server_now_us) {
   now_s_ = now_s;
   if (server_now_us > 0) last_frame_server_us_ = server_now_us;
   if (!env_.game_ready()) return;
+  if (!speeds_announced_) {
+    speeds_announced_ = true;
+    env_.log(LogLevel::Info, "avatars: speed readout on: replicated speeds go to the HUD as x4mp.speeds (<= 5 Hz, only on change); the velocity hint stays gated (F23b)");
+  }
   if (rebind_pending_) do_rebind();
   if (rebind_pending_) return;
 
@@ -941,7 +950,10 @@ void AvatarDirector::step(double now_s, std::int64_t server_now_us) {
         // and drive() overwrites it with this frame's placement.
         maintain(av);
         if (av.local_id == 0) break;  // maintain found the ship gone: it respawns from the next steps
+        av.speed_fed = false;
         drive(av, server_now_us);
+        // F23b: a ship that exists but is not driven (parked, suspended, held, no state yet) reads 0 m/s on the HUD instead of vanishing from it
+        if (!av.speed_fed && (!av.rec.online || av.suspended || av.holding || av.samples == 0)) speeds_.set(now_s_, av.local_id, av.rec.name, 0.0, false);
         if (av.want_team != 0) apply_team_move(av);
         break;
     }
@@ -1000,6 +1012,9 @@ void AvatarDirector::step(double now_s, std::int64_t server_now_us) {
       env_.send_velocity(hints);
     }
   }
+
+  // F23b: at most 5 Hz, only on change (core/ghost SpeedReadout)
+  if (const std::string_view speeds_json = speeds_.poll(now_s_); !speeds_json.empty()) env_.publish_speeds(speeds_json);
 
   if (dirty_ && now_s_ >= next_persist_s_) {
     next_persist_s_ = now_s_ + kPersistPeriodS;

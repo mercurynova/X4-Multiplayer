@@ -32,6 +32,7 @@
 
 #include "core/authority/entity_spawn.h"
 #include "core/ghost/interpolator.h"
+#include "core/ghost/speed_readout.h"
 #include "features/avatars/avatar_plan.h"
 #include "features/avatars/avatar_wire.h"
 
@@ -89,6 +90,8 @@ class IAvatarEnv {
   virtual void ask_safepos(std::uint32_t seq, std::uint64_t sector, const Pose& wanted, double radius) = 0;
   virtual void ask_dress(std::uint32_t seq, std::uint64_t id, const std::string& name, const StarterSpec& starter, int min_hull_percent) = 0;
   virtual void send_velocity(const std::vector<VelHint>& hints) = 0;
+  // F23b: the replicated speeds of the avatars as one JSON line (core/ghost SpeedReadout), for the HUD. Default: nothing (fakes).
+  virtual void publish_speeds(std::string_view json) { (void)json; }
   // ---- session ----
   virtual bool net_ready() = 0;  // welcomed as the authority; the ids and strings below are usable
   virtual std::uint32_t alloc_net_id() = 0;
@@ -237,6 +240,8 @@ class AvatarDirector {
   std::int64_t last_frame_server_us_ = 0;  // M3-32: server time of the previous step() (the stall guard of on_player_state)
   double now_s_ = 0;
   double next_vel_s_ = 0;
+  ghost::SpeedReadout speeds_{"avatar"};  // F23b
+  bool speeds_announced_ = false;
   void guard(Avatar& av, bool parked);  // M3-34 engine guard
   double next_persist_s_ = 0;
   std::uint32_t next_seq_ = 1;

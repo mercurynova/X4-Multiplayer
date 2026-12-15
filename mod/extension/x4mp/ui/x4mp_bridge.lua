@@ -48,6 +48,9 @@
 --   x4mp.players   (M3-06, x4mp_players.lua) {"v":1,"self":id,"players":[{"id","name","team","team_role","roles","phase","in_game","online",
 --                   "ping","sector","ship"}],"events":[{"kind":"join|leave","id","name"}]}   the whole roster on every change (at most 2 Hz);
 --                   "events" only on the push that announces a join or leave
+--   x4mp.speeds    (F23b, handled by x4mp_hud.lua through B.on) {"v":1,"src":"ghost|avatar","t":[{"id":"<local component id>","n":"Alice","s":1240,"g":0|1}]}
+--                   the replicated speed in m/s of every ghost (client) / avatar (authority); g=1: the object moves but its velocity hint is zero right now
+--                   (gated). At most 5 Hz, only on change, repeated every 2 s; the whole set of one src per payload (empty t = none). The HUD shows it for the target.
 --
 -- JSON subset: objects, arrays, strings (full escapes, \uXXXX incl. surrogate pairs), numbers, true/false/null.
 -- decode(): null inside an object is dropped (field absent), null inside an array is json.null.
