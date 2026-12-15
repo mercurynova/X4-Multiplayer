@@ -548,6 +548,18 @@ TEST_CASE("avatars.director: driving from relayed PlayerState, velocity hint, pa
     CHECK(zero_after_repair == 2);
   }
 
+  SECTION("F23b: a parked avatar stays in the speed readout as 0 m/s (not gated), well past the stale time") {
+    RosterIn gone;
+    gone.removed = {2};
+    d.on_roster(gone);
+    run(d, c, 4.0);
+    REQUIRE_FALSE(env.speed_log.empty());
+    const std::string& j = env.speed_log.back();
+    CHECK(j.find("\"s\":0,") != std::string::npos);
+    CHECK(j.find("\"g\":0") != std::string::npos);
+    CHECK(j.find("\"id\":\"" + std::to_string(id) + "\"") != std::string::npos);
+  }
+
   SECTION("a node in its resume grace is suspended, not parked") {
     RosterIn r;
     RosterRow row;

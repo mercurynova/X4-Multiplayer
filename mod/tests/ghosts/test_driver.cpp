@@ -952,6 +952,22 @@ TEST_CASE("F23b: the published speed is the replicated one: 4800 m/s with the hi
   CHECK(gated == 0);
 }
 
+TEST_CASE("F23b: a standing (parked) ghost stays in the speed readout as 0 m/s past the stale time", "[ghosts][driver][f23b]") {
+  Rig r;
+  r.add(11, line_track(0.0), Rig::info(11, 2, "Pax", 2));
+  r.run(5.0);
+  REQUIRE_FALSE(r.world.speed_log.empty());
+  int gated = -1;
+  std::string who;
+  CHECK(last_published_speed(r.world, &gated, &who) == 0.0);
+  CHECK(gated == 0);
+  CHECK(who == "Pax");
+  const std::size_t n = r.world.speed_log.size();
+  r.run(3.0);  // the heartbeat keeps repeating it: the entry did not go stale
+  CHECK(r.world.speed_log.size() > n);
+  CHECK(last_published_speed(r.world) == 0.0);
+}
+
 TEST_CASE("F23b: the speed readout is rate limited and quiet at a steady speed", "[ghosts][driver][f23b]") {
   Rig r;
   r.add(11, line_track(300), Rig::info(11, 2, "Pax", 2));

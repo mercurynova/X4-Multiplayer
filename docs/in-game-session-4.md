@@ -385,6 +385,7 @@ What changed: the velocity hint of a remote player's ship stays gated (zero abov
 3. **Hard brake.** Alice brakes hard from travel speed to a stop. **Expected:** the HUD number falls to about 0 within a second or so and follows her speedometer; the map icon stays smooth (F23c).
 4. **After a gate / sector change.** Alice takes a gate (or a superhighway exit) with Bob targeting her. **Expected:** the line may blank for a moment (the target changes sector) and comes back; for the first 0.6 s the game's own target info shows 0 m/s while the HUD line already shows the speed.
 5. **Match speed (vanilla).** Below 1000 m/s, Bob uses the vanilla "match speed" on Alice's ship. **Expected:** it works as before (the hint is untouched); with the HUD number Bob can also match by eye at travel speed.
+   Also target Bob's PARKED avatar (Bob disconnected, "(offline)"): the line reads `[MP] Bob  0 m/s`, it does not disappear.
 6. **Modes (optional).** With `hudMode` set to `notify` or `off` (user data `__X4MP_USER.hudMode`) there is no frame and no second line; the Lua tests cover this, so only check it if the setting is at hand.
 
 Send: both mod logs (`ghost speed readout` / `speed readout` lines), the HUD number vs the pilot's speedometer at the four moments with clock times, whether the target info showed 0 m/s at travel speed, anything odd about the line (flicker, wrong name, stale number after the target is gone).
