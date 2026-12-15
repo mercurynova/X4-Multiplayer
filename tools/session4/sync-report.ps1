@@ -34,6 +34,11 @@
   median window is a stalled client (a loaded CI runner, a save) and is not judged for the steady-flight path error (the "steady p95" column and check). Latency and the
   all-speed path error keep every post-warm-up window. CI run 47418380535 (HostSimM3, 4th flake): the windows with 22-37 m p95 on all ghosts at once were
   exactly the ones with 147-216 frames instead of ~292, with extrap/held/early all 0; the full windows had 2 m. It is a hitch of the viewer, not path error.
+.PARAMETER DisruptionMarker  A regex. From the first log line that matches it, every later [sync] window is a SCRIPTED disruption window and is not judged for the steady-flight path error (it is
+  counted in the "scripted" column; latency and the all-speed path error keep it). tools/e2e.ps1 (HostSimM3) passes the line where the client leaves sector 1: from there the scenario
+  drives the authority through an exec freeze (a 2 s powershell call), a checkpoint save and a 4 s reload, and the server's game-time axis (PlayerSampleClock) freezes or jumps with it,
+  so the bots' samples are dropped, bunched or stamped ahead (held / extrap > 0, derived speeds of 1500+ m/s, newest_age < 0). CI run 49582520596 (5th flake): 5 of the 9 judged windows
+  were such windows (0 stalled, normal frame counts), so the median window of Bot03 / Bot04 landed inside them (11.07 / 13.48 m) while the 4 clean windows read 2.5-3.5 m.
 .PARAMETER MaxModP95Ms, MaxKBps, MaxLogRate, MaxErrP95, MaxSteadyP95, MaxLatP95  The limits above (CI relaxes the timing ones on slow runners).
 .PARAMETER UserId  The numeric folder under Documents\Egosoft\X4 (only used to find the default log; the log is in the X4MP config folder).
 #>
@@ -47,6 +52,7 @@ param(
     [int]$WarmupWindows = 2,
     [int]$MinFrames = 60,
     [double]$StallFrameRatio = -1,
+    [string]$DisruptionMarker,
     [double]$MaxStalledShare = 0.25,
     [int]$MinJudgedWindows = 3,
     [double]$MaxModP95Ms = 0.2,
@@ -121,6 +127,7 @@ $hostRe = [regex]'frames=(?<frames>\d+) p50=(?<p50>\d+)us p95=(?<p95>\d+)us avg=
 $tsRe = [regex]'^(?<t>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\.\d{3}Z '
 
 $windows = @{}          # player -> list of windows
+$scripted = $false      # set by the first line that matches -DisruptionMarker
 $ghostTotals = $null
 $ghostFrameP95 = New-Object System.Collections.Generic.List[double]
 $modP95 = New-Object System.Collections.Generic.List[double]
@@ -134,13 +141,14 @@ $logDropped = 0
 foreach ($l in $lines) {
     $m = $tsRe.Match($l)
     if ($m.Success) { $k = $m.Groups['t'].Value; if ($perSecond.ContainsKey($k)) { $perSecond[$k]++ } else { $perSecond[$k] = 1 } }
+    if (-not $scripted -and $DisruptionMarker -and $l -match $DisruptionMarker) { $scripted = $true }
     if ($l.Contains('[sync]')) {
         $m = $syncRe.Match($l)
         if ($m.Success) {
             $who = $m.Groups['who'].Value
             if (-not $windows.ContainsKey($who)) { $windows[$who] = New-Object System.Collections.Generic.List[object] }
             $windows[$who].Add([pscustomobject]@{ Frames = [int]$m.Groups['frames'].Value; P50 = (D $m.Groups['p50'].Value); P95 = (D $m.Groups['p95'].Value); Max = (D $m.Groups['max'].Value);
-                    Steady = (D $m.Groups['steady'].Value); Lat = (D $m.Groups['lat'].Value); Speed = (D $m.Groups['speed'].Value) })
+                    Steady = (D $m.Groups['steady'].Value); Lat = (D $m.Groups['lat'].Value); Speed = (D $m.Groups['speed'].Value); Scripted = $scripted })
             continue
         }
         $m = $ghostRe.Match($l)
@@ -175,14 +183,16 @@ $latMed = New-Object System.Collections.Generic.List[double];    $latWorst = New
 foreach ($who in ($windows.Keys | Sort-Object)) {
     $all = $windows[$who].ToArray()
     $afterWarmup = @($all | Select-Object -Skip $WarmupWindows | Where-Object { $_.Frames -ge $MinFrames })
-    $medFrames = if ($afterWarmup.Count) { Percentile ([double[]]@($afterWarmup | ForEach-Object { $_.Frames })) 0.5 } else { 0 }
-    $judged = @($afterWarmup | Where-Object { $_.Frames -ge $StallFrameRatio * $medFrames })
-    $stalledWins = @($afterWarmup | Where-Object { $_.Frames -lt $StallFrameRatio * $medFrames })
+    $unscripted = @($afterWarmup | Where-Object { -not $_.Scripted })
+    $scriptedCount = $afterWarmup.Count - $unscripted.Count
+    $medFrames = if ($unscripted.Count) { Percentile ([double[]]@($unscripted | ForEach-Object { $_.Frames })) 0.5 } else { 0 }
+    $judged = @($unscripted | Where-Object { $_.Frames -ge $StallFrameRatio * $medFrames })
+    $stalledWins = @($unscripted | Where-Object { $_.Frames -lt $StallFrameRatio * $medFrames })
     $stalled = $stalledWins.Count
     $stalledWorst = if ($stalled) { ($stalledWins | Measure-Object -Property P95 -Maximum).Maximum } else { [double]::NaN }
-    $stalledShare = if ($afterWarmup.Count) { $stalled / $afterWarmup.Count } else { 0 }
+    $stalledShare = if ($unscripted.Count) { $stalled / $unscripted.Count } else { 0 }
     $moving = @($afterWarmup | Where-Object { $_.Speed -ge 1 })      # a parked ship has no meaningful display latency (its newest sample just gets old)
-    $row = [pscustomobject]@{ Player = $who; Windows = $all.Count; Judged = $judged.Count; Stalled = $stalled; StalledWorst = $stalledWorst; StalledShare = $stalledShare; AfterWarmup = $afterWarmup.Count; ErrMed = [double]::NaN; ErrWorst = [double]::NaN; SteadyMed = [double]::NaN; SteadyWorst = [double]::NaN
+    $row = [pscustomobject]@{ Player = $who; Windows = $all.Count; Judged = $judged.Count; Scripted = $scriptedCount; Stalled = $stalled; StalledWorst = $stalledWorst; StalledShare = $stalledShare; AfterWarmup = $afterWarmup.Count; ErrMed = [double]::NaN; ErrWorst = [double]::NaN; SteadyMed = [double]::NaN; SteadyWorst = [double]::NaN
         ErrMax = [double]::NaN; LatMed = [double]::NaN; LatWorst = [double]::NaN; SpeedMax = [double]::NaN }
     # the stall exclusion applies to the steady-flight path error only; latency and the all-speed error use every post-warm-up window
     if ($judged.Count -gt 0) {
@@ -206,7 +216,7 @@ foreach ($who in ($windows.Keys | Sort-Object)) {
 }
 if ($ghostRows.Count -gt 0) {
     Write-Host 'Ghosts ([sync] windows after warm-up, median (worst) per ghost; this log is the viewer; latency of parked ghosts is not judged):'
-    $ghostRows | Format-Table @{ n = 'Player'; e = { $_.Player } }, @{ n = 'windows'; e = { $_.Windows } }, @{ n = 'judged'; e = { $_.Judged } }, @{ n = 'stalled (worst p95 m)'; e = { if ($_.Stalled) { "$($_.Stalled) ($(Fmt $_.StalledWorst))" } else { '0' } } },
+    $ghostRows | Format-Table @{ n = 'Player'; e = { $_.Player } }, @{ n = 'windows'; e = { $_.Windows } }, @{ n = 'judged'; e = { $_.Judged } }, @{ n = 'scripted'; e = { $_.Scripted } }, @{ n = 'stalled (worst p95 m)'; e = { if ($_.Stalled) { "$($_.Stalled) ($(Fmt $_.StalledWorst))" } else { '0' } } },
         @{ n = 'err p95 m'; e = { (Fmt $_.ErrMed) + ' (' + (Fmt $_.ErrWorst) + ')' } }, @{ n = 'steady p95 m'; e = { (Fmt $_.SteadyMed) + ' (' + (Fmt $_.SteadyWorst) + ')' } },
         @{ n = 'err max m'; e = { Fmt $_.ErrMax } }, @{ n = 'lat p95 ms'; e = { (Fmt $_.LatMed '0') + ' (' + (Fmt $_.LatWorst '0') + ')' } }, @{ n = 'speed max'; e = { Fmt $_.SpeedMax '0' } } -AutoSize | Out-String | Write-Host
 }
@@ -229,6 +239,14 @@ if ($stallAny.Count) {
     $worstStalled = ($stallAny | Measure-Object -Property StalledWorst -Maximum).Maximum
     $res = if (@($stallAny | Where-Object { $_.Judged -eq 0 }).Count) { 'FAIL' } elseif ($stallBad.Count) { 'WARN' } else { 'PASS' }
     $results.Add([pscustomobject]@{ Check = 'stalled client windows (frames < ' + $StallFrameRatio + ' x median), not judged for steady-flight path error'; Value = "$nStalled windows over $($stallAny.Count) ghost(s), worst path error p95 in them $(Fmt $worstStalled) m"; Limit = "<= $([int]($MaxStalledShare * 100)) % of windows, >= $MinJudgedWindows judged"; Result = $res; Note = 'a hitch of the viewer (loaded machine, save); its error stays visible here' })
+}
+# With -DisruptionMarker the judged set shrinks to the windows before the scripted disruption: it must still be big enough to mean something.
+$scriptedAny = @($ghostRows | Where-Object { $_.Scripted -gt 0 })
+if ($scriptedAny.Count) {
+    $fewest = ($ghostRows | Measure-Object -Property Judged -Minimum).Minimum
+    $nScripted = ($scriptedAny | Measure-Object -Property Scripted -Maximum).Maximum
+    $res = if ($fewest -eq 0) { 'FAIL' } elseif ($fewest -lt $MinJudgedWindows) { 'WARN' } else { 'PASS' }
+    $results.Add([pscustomobject]@{ Check = 'windows judged for steady-flight path error (fewest over the ghosts), before the scripted disruption'; Value = "$fewest ($nScripted scripted window(s) after the marker are not judged)"; Limit = ">= $MinJudgedWindows"; Result = $res; Note = 'the authority freeze / checkpoint / reload that follows stops or bunches the stream by design; its error stays in the all-speed check' })
 }
 Judge2 'path error p95, all speeds (worst ghost, median window)' (MaxOf $errMed) (MaxOf $errWorst) '<' $MaxErrP95 'm' 'Q3: below 500 m/s'
 Judge2 'path error p95, steady flight < 300 m/s (worst ghost, median window)' (MaxOf $steadyMed) (MaxOf $steadyWorst) '<' $MaxSteadyP95 'm' 'Q3'
