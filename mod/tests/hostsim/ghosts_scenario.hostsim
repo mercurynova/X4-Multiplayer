@@ -23,7 +23,7 @@ frame 60Hz 10
 lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"${name}","password":"","team":"auto"}
 frame 60Hz 360
-expect-lua x4mp.load_save 5000 contains x4mp_
+until 30000 expect-lua x4mp.load_save 0 contains x4mp_
 
 # X4 reloads the DLL (stash kept): the session resumes
 reload

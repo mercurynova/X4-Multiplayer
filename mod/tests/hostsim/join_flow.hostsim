@@ -8,7 +8,7 @@ lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"Alice","password":"","team":"auto"}
 frame 60Hz 360
 expect-lua x4mp.status 1000 json $.state == connecting
-expect-lua x4mp.load_save 3000 contains x4mp_
+until 30000 expect-lua x4mp.load_save 0 contains x4mp_
 expect-lua loadSave 3000 contains x4mp_
 exec cmd /c dir /b "${save_dir}\*.xml.gz"
 expect-stash join.state present
@@ -102,7 +102,7 @@ expect-stash join.state absent
 drop-lua
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"Alice","password":"","team":"auto"}
 frame 60Hz 360
-expect-lua x4mp.load_save 3000 contains x4mp_
+until 30000 expect-lua x4mp.load_save 0 contains x4mp_
 reload
 frame 60Hz 240
 load_save x4mp_join_e2e

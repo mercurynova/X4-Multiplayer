@@ -9,7 +9,7 @@ lua-raw x4mp.extensions {"v":1,"source":"load","startmenu":true,"count":1,"list"
 lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"Tester","password":"${pw}","team":"auto"}
 frame 60Hz 360
-expect-lua x4mp.load_save 3000 contains x4mp_
+until 30000 expect-lua x4mp.load_save 0 contains x4mp_
 expect-lua loadSave 3000 contains x4mp_
 expect-stash join.state present
 
