@@ -271,3 +271,30 @@ TEST_CASE("F33: the server's string floor outlives the reload and the plan never
   CHECK(strings_after_plan(40, 18) == 40);
   CHECK(strings_after_plan(17, 0) == 17);
 }
+
+TEST_CASE("F33 follow-up: a failed ship macro StringTableAdd gives no reference (the self-spawn retries) and a later send succeeds", "[authority]") {
+  std::vector<std::pair<std::string, std::uint32_t>> sent;
+  std::uint32_t count = 18;
+  int attempts = 0;
+  bool link_ok = false;
+  std::vector<x4mp::authority::StringDesc> last;
+  const auto send = [&](const std::vector<x4mp::authority::StringDesc>& add) {
+    ++attempts;
+    if (!link_ok) return false;
+    last = add;
+    return true;
+  };
+  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 0);  // send failed: 0 = "do not spawn yet"
+  CHECK(count == 18);
+  CHECK(sent.empty());
+  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 0);  // the next frame retries, still nothing recorded
+  CHECK(attempts == 2);
+  link_ok = true;
+  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 19);
+  CHECK(count == 19);
+  REQUIRE(last.size() == 1);
+  CHECK(last[0].index == 19);
+  CHECK(last[0].value == "ship_arg_s_fighter_01_a_macro");
+  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 19);  // known now: no second send
+  CHECK(attempts == 3);
+}
