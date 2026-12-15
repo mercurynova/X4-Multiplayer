@@ -7,7 +7,7 @@
   2. READS the Windows Defender Firewall (it changes nothing) and tells you which of TCP 47780, UDP 47781, TCP 47790 have an enabled inbound allow
      rule. For missing ones it PRINTS the exact New-NetFirewallRule commands; you run them yourself in an ELEVATED PowerShell (Run as administrator).
      The rules it prints are limited to the local subnet. This script never changes the firewall or any other system setting.
-  3. Also prints the two commands for step 3.5 (UDP fallback): Disable-NetFirewallRule / Enable-NetFirewallRule for the UDP rule, to be run by you.
+  3. Also prints the two commands for step 3.5 (UDP fallback): a New-NetFirewallRule line that adds an inbound block rule for UDP 47781, and a Remove-NetFirewallRule line that removes it again, to be run by you.
   4. Publishes when needed, starts the server (out\session4\data), signs in as admin (password in out\session4\admin-password.txt, never printed),
      optionally uploads your save (-SaveName) and creates the session; stays up until Ctrl+C.
   -Check only does 1-3 (no server). -WhatIf prints the plan only.
@@ -58,7 +58,7 @@ $fw = @(Get-FirewallStatus)
 $missing = @()
 foreach ($r in $fw) {
     # M3-24: report the rule NAMED exactly like the step-3.5 lines expect, not just "some rule covers the port" (an unrelated program rule on all ports
-    # made the old check say ok while Disable/Enable-NetFirewallRule -DisplayName 'X4MP game UDP' failed with no such rule).
+    # made the old check say ok while the old step-3.5 Disable-NetFirewallRule -DisplayName 'X4MP game UDP' failed with no such rule).
     if ($null -eq $r.Covered) { $state = 'UNKNOWN (could not read the rules)' }
     elseif ($r.Named -eq $true -and $r.NamedEnabled -eq $true) {
         $ts = if ($null -eq $r.NamedTailscale) { '' } elseif ($r.NamedTailscale) { ', includes Tailscale 100.64.0.0/10' } else { ', does NOT include Tailscale 100.64.0.0/10 (a tailnet peer cannot connect)' }
@@ -78,10 +78,9 @@ if ($missing.Count -gt 0) {
 }
 $udpCmd = Get-UdpToggleCommands
 Write-Host ''
-Write-Host 'Step 3.5 (UDP fallback) later: to block UDP run this in an elevated PowerShell, and to allow it again run the second line:'
+Write-Host 'Step 3.5 (UDP fallback) later: to block UDP run the first line in an elevated PowerShell (it adds a block rule), and to allow UDP again run the second line (it removes that rule):'
 Write-Host "  $($udpCmd.Off)"
 Write-Host "  $($udpCmd.On)"
-Write-Host '  (they only work when the rules above exist under exactly those names.)'
 if ($Check) { return }
 
 # ---- 3. the server ----------------------------------------------------------------------------------------------------------------
