@@ -40,9 +40,35 @@ public sealed class AuthorityRollbackTests
         // F33: the string table outlives the re-host; the new authority must append above it (its fresh plan would reuse low indices for other values)
         Assert.True(server.World.Strings.Count > 0);
         Assert.Equal(server.World.Strings.NextIndex, AssignFor(second)!.StringTableNext);
+        // F33b: the same authority also receives the table itself (it interns its plan by value), ahead of the AuthorityAssign
+        var table = StringsFor(second, beforeAssign: true);
+        Assert.Equal(server.World.Strings.Snapshot().Select(e => (e.Index, e.Kind, e.Value)), table.OrderBy(e => e.Index));
+        Assert.Empty(StringsFor(first, beforeAssign: false)); // a fresh session's authority (empty table) is sent none
         await SaveServer.WaitUntilAsync(() => server.World.Count == inCheckpoint, 15_000, "post-checkpoint stations removed");
         Assert.DoesNotContain(server.World.All, e => e.NetId >= floor);
         await first.DisposeAsync();
+    }
+
+    private static List<(uint Index, StringKind Kind, string Value)> StringsFor(AuthorityRig rig, bool beforeAssign)
+    {
+        var result = new List<(uint, StringKind, string)>();
+        lock (rig.Other)
+        {
+            foreach (var frame in rig.Other)
+            {
+                if (beforeAssign && frame.Type == MsgType.AuthorityAssign)
+                {
+                    break;
+                }
+
+                if (frame.Type == MsgType.StringTableAdd)
+                {
+                    result.AddRange(MessageRegistry.Default.Decode<StringTableAdd>(frame).UnPack().Entries.Select(e => (e.Index, e.Kind, e.Value)));
+                }
+            }
+        }
+
+        return result;
     }
 
     private static AuthorityAssignT? AssignFor(AuthorityRig rig)

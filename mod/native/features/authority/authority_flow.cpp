@@ -193,6 +193,17 @@ bool AuthorityFlow::on_frame(host::HostContext& ctx, std::uint16_t type, std::sp
     }
     return true;
   }
+  if (type == T(P::MsgType::StringTableAdd)) {
+    // F33b: the server replays its table to the authority on attach (after a re-host it is longer than, or differs from, this plan's own strings).
+    // Only the authority flow keeps it; the ghost feature has no use for it here, so the frame ends here.
+    bool changed = false;
+    for (const auto& e : x4mp::authority::parse_string_table_add(payload)) changed = merge_server_string(state_, e) || changed;
+    if (changed) {
+      X4MP_CLOG(ctx.log, Cat::Save, Level::Info, "authority: the server's string table was merged ({} known strings, top index {})", state_.known_strings.size(), state_.string_count);
+      persist();  // the DLL reloads between this frame and the checkpoint
+    }
+    return true;
+  }
   if (type == T(P::MsgType::RequestSave)) {
     const auto req = x4mp::authority::parse_request_save(payload);
     if (!req) return true;
@@ -342,12 +353,20 @@ void AuthorityFlow::request_save(host::HostContext& ctx) {
   save_name_ = checkpoint_save_name(checkpoint_.lo);
   if (save_dir_.empty()) return fail(ctx, "the game's save folder is not available");
 
-  spawn_strings_fresh_ = false;
-  if (!state_.strings_sent) {
-    if (!send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(plan_.strings))) return fail(ctx, "StringTableAdd not sent");
-    // F33: after a re-host the server's table is the restored one, longer than this plan (AuthorityAssign.string_table_next): append above it
-    note_plan_strings_sent(state_, plan_.strings);
-    spawn_strings_fresh_ = true;
+  // F33b: the plan's factions go to the server by VALUE. After a re-host the server's table (replayed to us on attach, merged into known_strings) may hold
+  // other values at the indices 1..N this plan interned: a known (kind, value) keeps the server's index, a new one is appended above the table, and the
+  // plan's refs are rewritten. Only what the server does not hold yet is sent. An empty table gives exactly the plan's own 1..N.
+  {
+    const auto saved_known = state_.known_strings;
+    const auto saved_count = state_.string_count;
+    const auto saved_sent = state_.strings_sent;
+    const auto to_send = resolve_plan_strings(state_, plan_);
+    if (!to_send.empty() && !send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(to_send))) {
+      state_.known_strings = saved_known;  // nothing was sent: the next request resolves again
+      state_.string_count = saved_count;
+      state_.strings_sent = saved_sent;
+      return fail(ctx, "StringTableAdd not sent");
+    }
     persist();
   }
   nlohmann::json j;
@@ -410,9 +429,14 @@ void AuthorityFlow::step_wait_file(host::HostContext& ctx) {
   {
     std::uint32_t top = 0;
     for (const auto& s : strings) top = std::max(top, s.index);
+    top = std::max(top, state_.string_count);  // F33b: never an index the server already holds
     const auto ref = [&](std::uint8_t kind, const std::string& value) -> std::uint32_t {
       for (const auto& s : strings) {
         if (s.kind == kind && s.value == value) return s.index;
+      }
+      if (const auto known = find_known_string(state_.known_strings, kind, value); known != 0) {  // the avatars' strings were sent through string_ref
+        strings.push_back({known, kind, value});
+        return known;
       }
       strings.push_back({++top, kind, value});
       return top;
@@ -627,7 +651,7 @@ void AuthorityFlow::maybe_spawn(host::HostContext& ctx) {
   self.controller_player = host_id;
   self.owner_team = session_.welcome().team_id;
   self.macro_ref = macro_ref;
-  self.owner_ref = spawn_plan_.player_faction_ref;  // "player" is always the first string, index 1, in every table we send
+  self.owner_ref = spawn_plan_.player_faction_ref;  // F33b: the server's index of "player" (resolve_plan_strings rewrote the plan)
   self.name = host_name.empty() ? spawn_ship_->name : "[MP] " + host_name;
   self.idcode = spawn_ship_->idcode;
   self.sector = ship_sector;

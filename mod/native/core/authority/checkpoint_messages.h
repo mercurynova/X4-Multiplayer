@@ -64,6 +64,8 @@ struct ManifestAvatar {
 [[nodiscard]] Payload encode_galaxy_metadata(std::span<const std::uint8_t> save_sha256, const std::vector<SectorDesc>& sectors,
                                              const std::vector<LinkDesc>& links);
 [[nodiscard]] Payload encode_string_table_add(const std::vector<StringDesc>& strings);
+// F33b: the server's StringTableAdd (its table replayed to the authority). Empty for a payload that fails verification; entries with index 0 or no value are skipped.
+[[nodiscard]] std::vector<StringDesc> parse_string_table_add(std::span<const std::uint8_t> payload);
 
 struct RequestSaveInfo {
   std::uint32_t request_id = 0;

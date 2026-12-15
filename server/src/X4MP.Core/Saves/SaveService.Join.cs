@@ -142,6 +142,39 @@ public sealed partial class SaveService
         _ = Task.Run(() => StringTableSenderAsync(connection, strings));
     }
 
+    /// <summary>
+    /// F33b: replays the table to the authority (nothing when it is empty). The frames are queued right here, ahead of the AuthorityAssign that
+    /// follows on the same lane; only a lane that is over its soft cap hands the rest to the paced sender.
+    /// </summary>
+    private void SendStringTableToAuthority(SessionNode node)
+    {
+        if (_world.Strings.Count == 0 || node.Connection is not { } connection)
+        {
+            return;
+        }
+
+        var chunks = _world.Strings.EncodeChunks();
+        for (int i = 0; i < chunks.Count; i++)
+        {
+            if (connection.ControlOverSoftCap)
+            {
+                var rest = chunks.GetRange(i, chunks.Count - i);
+                _ = Task.Run(() => StringTableSenderAsync(connection, rest));
+                return;
+            }
+
+            var frame = OutboundFrame.Create(MsgType.StringTableAdd, chunks[i]);
+            try
+            {
+                connection.TrySend(frame);
+            }
+            finally
+            {
+                frame.Release();
+            }
+        }
+    }
+
     private static async Task StringTableSenderAsync(INodeConnection connection, List<byte[]> strings)
     {
         try

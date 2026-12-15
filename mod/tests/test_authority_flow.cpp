@@ -280,11 +280,16 @@ TEST_CASE("F33: AuthorityAssign raises the floor, it survives the reload, and st
   AuthorityState restored = AuthorityState::from_json(s.to_json());
   CHECK(restored.string_floor == 18);
 
-  // the 17-string plan is sent, then the self-spawn macro is appended: it must clear the server's 18 entries
-  const auto plan = plan_strings(17);
-  note_plan_strings_sent(restored, plan);
+  // the 17-string plan resolves against the (here still empty) known table above the floor, then the self-spawn macro is appended: it must clear the server's 18 entries
+  GalaxyPlan plan;
+  plan.strings = plan_strings(17);
+  const auto sent = resolve_plan_strings(restored, plan);
   CHECK(restored.strings_sent);
-  CHECK(restored.string_count == 18);
+  CHECK(sent.size() == 17);
+  CHECK(sent.front().index == 19);  // above the server's 1..18
+  CHECK(restored.string_count == 35);
+  restored.string_count = 18;
+  restored.known_strings.clear();
   std::vector<x4mp::authority::StringDesc> last;
   const auto send = [&](const std::vector<x4mp::authority::StringDesc>& add) {
     last = add;
@@ -293,13 +298,13 @@ TEST_CASE("F33: AuthorityAssign raises the floor, it survives the reload, and st
   CHECK(append_string(restored.known_strings, restored.string_count, 1, "ship_arg_s_fighter_01_a_macro", send) == 19);
   CHECK(last.at(0).index == 19);
   CHECK(append_string(restored.known_strings, restored.string_count, 0, "x4mp_team_9", send) == 20);  // an avatar faction, same book
-  CHECK(strings_after_plan(40, 18) == 40);
-  CHECK(strings_after_plan(17, 0) == 17);
 }
 
 TEST_CASE("F33b: the known strings survive a DLL reload, so a known value is never sent again", "[authority]") {
   AuthorityState s;
-  note_plan_strings_sent(s, plan_strings(3));
+  GalaxyPlan plan3;
+  plan3.strings = plan_strings(3);
+  (void)resolve_plan_strings(s, plan3);
   int sends = 0;
   const auto send = [&](const std::vector<x4mp::authority::StringDesc>&) {
     ++sends;
@@ -348,4 +353,95 @@ TEST_CASE("F33 follow-up: a failed StringTableAdd gives no reference (the self-s
   CHECK(append_string(known, count, 1, macro, send) == 19);  // known now: no second send
   CHECK(attempts == 3);
   CHECK(append_string(known, count, 1, "", send) == 0);  // an empty value is never a reference
+}
+
+namespace {
+GalaxyPlan make_plan() {
+  GalaxyPlan plan;
+  plan.strings = {{1, 0, "player"}, {2, 0, "argon"}, {3, 0, "teladi"}};
+  plan.player_faction_ref = 1;
+  x4mp::authority::SectorDesc a;
+  a.index = 1;
+  a.owner_ref = 2;
+  x4mp::authority::SectorDesc b;
+  b.index = 2;
+  b.owner_ref = 3;
+  x4mp::authority::SectorDesc c;
+  c.index = 3;  // unowned
+  plan.sectors = {a, b, c};
+  return plan;
+}
+}  // namespace
+
+TEST_CASE("F33b: with an empty server table the plan keeps its own indices 1..N and sends them all", "[authority]") {
+  AuthorityState s;
+  auto plan = make_plan();
+  const auto sent = resolve_plan_strings(s, plan);
+  REQUIRE(sent.size() == 3);
+  for (std::uint32_t i = 0; i < 3; ++i) {
+    CHECK(sent[i].index == i + 1);
+    CHECK(plan.strings[i].index == i + 1);
+  }
+  CHECK(plan.player_faction_ref == 1);
+  CHECK(plan.sectors[0].owner_ref == 2);
+  CHECK(plan.sectors[1].owner_ref == 3);
+  CHECK(plan.sectors[2].owner_ref == 0);
+  CHECK(s.string_count == 3);
+  CHECK(s.known_strings.size() == 3);
+  // asking again sends nothing
+  auto again = make_plan();
+  CHECK(resolve_plan_strings(s, again).empty());
+}
+
+TEST_CASE("F33b: a restored server table reuses known indices, appends new values above it and remaps every ref", "[authority]") {
+  AuthorityState s;
+  // the server holds: 1 player, 2 argon is NOT there; index 2 holds "paranid", index 3 holds "argon", teladi is new, 7 is an avatar macro
+  for (const x4mp::authority::StringDesc& e : std::vector<x4mp::authority::StringDesc>{{1, 0, "player"}, {2, 0, "paranid"}, {3, 0, "argon"}, {7, 1, "ship_x_macro"}}) {
+    CHECK(merge_server_string(s, e));
+  }
+  CHECK(s.string_count == 7);
+  auto plan = make_plan();  // player 1, argon 2, teladi 3
+  const auto sent = resolve_plan_strings(s, plan);
+  REQUIRE(sent.size() == 1);  // only teladi is new
+  CHECK(sent[0].index == 8);
+  CHECK(sent[0].value == "teladi");
+  CHECK(plan.player_faction_ref == 1);
+  CHECK(plan.sectors[0].owner_ref == 3);  // argon moved from 2 to the server's 3
+  CHECK(plan.sectors[1].owner_ref == 8);  // teladi above the table
+  CHECK(plan.sectors[2].owner_ref == 0);
+  CHECK(plan.strings[1].index == 3);
+  CHECK(s.string_count == 8);
+  for (const auto& e : sent) CHECK(e.index > 7);  // nothing is sent at an index the server holds
+
+  // the server's player index differs too
+  AuthorityState t;
+  CHECK(merge_server_string(t, {4, 0, "player"}));
+  auto plan2 = make_plan();
+  (void)resolve_plan_strings(t, plan2);
+  CHECK(plan2.player_faction_ref == 4);
+  // a kind is part of the key: a macro named "argon" is not the faction
+  AuthorityState u;
+  CHECK(merge_server_string(u, {1, 1, "argon"}));
+  auto plan3 = make_plan();
+  const auto sent3 = resolve_plan_strings(u, plan3);
+  CHECK(sent3.size() == 3);
+  CHECK(sent3.front().index == 2);
+}
+
+TEST_CASE("F33b: the server's table chunks merge (first value per index wins), raise the counter and survive the stash", "[authority]") {
+  AuthorityState s;
+  const auto chunk1 = x4mp::authority::encode_string_table_add({{1, 0, "player"}, {2, 0, "argon"}});
+  const auto chunk2 = x4mp::authority::encode_string_table_add({{2, 0, "other"}, {5, 1, "m"}, {0, 0, "bad"}});
+  for (const auto& chunk : {chunk1, chunk2}) {
+    for (const auto& e : x4mp::authority::parse_string_table_add(chunk)) (void)merge_server_string(s, e);
+  }
+  REQUIRE(s.known_strings.size() == 3);
+  CHECK(find_known_string(s.known_strings, 0, "argon") == 2);
+  CHECK(find_known_string(s.known_strings, 0, "other") == 0);  // index 2 kept its first value
+  CHECK(s.string_count == 5);
+  CHECK(x4mp::authority::parse_string_table_add(std::vector<std::uint8_t>{1, 2, 3}).empty());  // garbage is ignored
+  const auto reloaded = AuthorityState::from_json(s.to_json());
+  CHECK(reloaded.string_count == 5);
+  REQUIRE(reloaded.known_strings.size() == 3);
+  CHECK(find_known_string(reloaded.known_strings, 1, "m") == 5);
 }
