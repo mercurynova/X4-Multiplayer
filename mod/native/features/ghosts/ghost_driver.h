@@ -276,7 +276,7 @@ class GhostDriver {
     bool braking = false;                // F23c: the rendered speed fell faster than hint_max_decel_mps2 over the last window
     double decel_ref_mps = 0;            // speed at the start of that window
     std::int64_t decel_ref_us = 0;       // 0 = no window open
-    std::int64_t last_guard_us = 0, guard_hot_until_us = 0, last_guard_log_us = 0;  // M3-34 engine guard
+    std::int64_t last_guard_us = 0, guard_hot_until_us = 0, last_guard_log_us = 0, last_cell_log_us = 0;  // M3-34 engine guard
     bool force_place = false;
     bool have_prev = false;
     Pose last_pose{}, prev_pose{};

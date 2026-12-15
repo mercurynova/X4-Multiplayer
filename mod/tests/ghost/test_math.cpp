@@ -38,3 +38,12 @@ TEST_CASE("hermite reproduces a cubic exactly and the end points", "[ghost][math
   CHECK(hermite(p0, v0, p1, v1, 2.0, 1.0).x == Approx(8.0));
   CHECK(hermite(p0, v0, p1, v1, 2.0, 0.5).x == Approx(1.0));  // t = 1 -> 1
 }
+
+TEST_CASE("is_whole_cell_offset honours the tolerance and the half-cell floor", "[ghost][math][f34]") {
+  constexpr double cell = 64000.0;
+  CHECK(is_whole_cell_offset({cell * 3 + 60.0, cell, 0}, cell, 120.0));
+  CHECK_FALSE(is_whole_cell_offset({cell * 3 + 60.0, cell, 0}, cell));  // the default 5 m is too tight for 60 m of lag
+  CHECK_FALSE(is_whole_cell_offset({cell * 3 + 200.0, cell, 0}, cell, 120.0));
+  CHECK_FALSE(is_whole_cell_offset({5000.0, 0, 0}, cell, 6000.0));  // a small genuine move is never a cell offset, whatever the tolerance
+  CHECK_FALSE(is_whole_cell_offset({cell * 3, 0, 0}, 0.0, 120.0));  // cell <= 0 disables
+}
