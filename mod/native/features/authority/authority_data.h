@@ -20,9 +20,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/authority/checkpoint_messages.h"
@@ -66,7 +68,7 @@ class MdCollector {
 struct GalaxyPlan {
   std::vector<x4mp::authority::SectorDesc> sectors;  // index 1.., owner_ref = string index of the owner faction (0 none)
   std::vector<x4mp::authority::LinkDesc> links;      // one entry per unordered pair
-  std::vector<x4mp::authority::StringDesc> strings;  // factions + the ship macro; indices are stable per plan
+  std::vector<x4mp::authority::StringDesc> strings;  // the factions (F33: never the ship macro, the self-spawn appends it); indices are stable per plan
   std::uint32_t player_faction_ref = 0;
   std::uint16_t ship_sector = 0;  // sector index of the ship, 0 = unknown
 };
@@ -118,6 +120,22 @@ std::vector<std::string> record_and_trim(const std::filesystem::path& ledger_fil
 // F33: the highest string index the server holds after the plan's table is sent: never below what a re-hosted server already had.
 [[nodiscard]] constexpr std::uint32_t strings_after_plan(std::size_t plan_size, std::uint32_t server_floor) noexcept {
   return plan_size > server_floor ? static_cast<std::uint32_t>(plan_size) : server_floor;
+}
+
+// The self-spawn's ship macro as a string index the server knows: one already sent, else appended above `string_count` through `send`
+// (one StringTableAdd entry). Returns 0, with `sent` and `string_count` untouched, when `send` fails: the caller must retry later
+// and never use 0 as a macro reference.
+inline std::uint32_t append_macro_string(std::vector<std::pair<std::string, std::uint32_t>>& sent, std::uint32_t& string_count,
+                                         const std::string& macro, std::uint8_t macro_kind,
+                                         const std::function<bool(const std::vector<x4mp::authority::StringDesc>&)>& send) {
+  for (const auto& [value, index] : sent) {
+    if (value == macro) return index;
+  }
+  const std::uint32_t index = string_count + 1;
+  if (!send({{index, macro_kind, macro}})) return 0;
+  string_count = index;
+  sent.emplace_back(macro, index);
+  return index;
 }
 
 // ---- stash state ---------------------------------------------------------------------------------------------------------------------

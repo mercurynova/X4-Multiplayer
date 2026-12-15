@@ -613,15 +613,20 @@ void AuthorityFlow::maybe_spawn(host::HostContext& ctx) {
     spawn_due_ = false;
     return;
   }
-  std::uint32_t macro_ref = 0;
-  std::uint16_t ship_sector = spawn_plan_.ship_sector;
-  {
-    // F33: the ship macro always goes through the server-aware path (the plan never carries it, see build_plan)
-    macro_ref = late_ship_macro_ref(ctx, spawn_ship_->macro);
-    ship_sector = 0;
-    for (const auto& sec : spawn_plan_.sectors) {
-      if (sec.macro == spawn_ship_->sector) ship_sector = sec.index;
+  // F33: the ship macro always goes through the server-aware path (the plan never carries it, see build_plan). 0 = the string could not be
+  // sent: no EntitySpawn without a ship type, so stay due and retry on the next frame (like the link-down case above).
+  const std::uint32_t macro_ref = late_ship_macro_ref(spawn_ship_->macro);
+  if (macro_ref == 0) {
+    if (!spawn_macro_warned_) {
+      spawn_macro_warned_ = true;
+      X4MP_CLOG(ctx.log, Cat::Save, Level::Warn, "authority: the ship macro could not be sent to the server; the self-spawn is retried every frame");
     }
+    return;
+  }
+  spawn_macro_warned_ = false;
+  std::uint16_t ship_sector = 0;
+  for (const auto& sec : spawn_plan_.sectors) {
+    if (sec.macro == spawn_ship_->sector) ship_sector = sec.index;
   }
   x4mp::authority::EntitySpawnBuilder builder(spawn_time);
   x4mp::authority::SpawnEntity self;
@@ -661,19 +666,12 @@ void AuthorityFlow::maybe_spawn(host::HostContext& ctx) {
 }
 
 // The ship macro as a string index the server knows: reuse one already sent, else append one (StringTableAdd with a single entry).
-std::uint32_t AuthorityFlow::late_ship_macro_ref(host::HostContext& ctx, const std::string& macro) {
-  for (const auto& [value, index] : sent_macros_) {
-    if (value == macro) return index;
-  }
-  const std::uint32_t index = state_.string_count + 1;
-  const std::vector<x4mp::authority::StringDesc> add = {{index, static_cast<std::uint8_t>(P::StringKind::Macro), macro}};
-  if (!send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(add))) {
-    X4MP_CLOG(ctx.log, Cat::Save, Level::Warn, "authority: could not add the ship macro to the string table");
-    return 0;
-  }
-  state_.string_count = index;
-  sent_macros_.emplace_back(macro, index);
-  persist();
+std::uint32_t AuthorityFlow::late_ship_macro_ref(const std::string& macro) {
+  const std::uint32_t before = state_.string_count;
+  const std::uint32_t index = append_macro_string(
+      sent_macros_, state_.string_count, macro, static_cast<std::uint8_t>(P::StringKind::Macro),
+      [this](const std::vector<x4mp::authority::StringDesc>& add) { return send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(add)); });
+  if (index != 0 && state_.string_count != before) persist();
   return index;
 }
 

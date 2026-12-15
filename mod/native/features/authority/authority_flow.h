@@ -111,7 +111,7 @@ class AuthorityFlow {
   void maybe_spawn(host::HostContext& ctx);
   void step_ship_wait(host::HostContext& ctx);
   void schedule_reask() noexcept;
-  [[nodiscard]] std::uint32_t late_ship_macro_ref(host::HostContext& ctx, const std::string& macro);
+  [[nodiscard]] std::uint32_t late_ship_macro_ref(const std::string& macro);
   // `server_may_have_stored`: the upload was fully sent and only the answer is missing (see step_uploading): the pending ledger entry then stays.
   void fail(host::HostContext& ctx, const std::string& why, bool server_may_have_stored = false);
   void persist() const;
@@ -140,6 +140,7 @@ class AuthorityFlow {
   std::uint64_t counted_stored_ = 0;
   std::uint64_t stored_total_ = 0;
   bool spawn_due_ = false;
+  bool spawn_macro_warned_ = false;  // the "ship macro not sent, retrying" warning was logged for this spawn attempt (no per-frame spam)
   // The ship was unknown when the checkpoint finished: ask MD (x4mp.auth_collect {"ship_only":true}) when the player sits (seat edge).
   bool ledger_noted_ = false;  // this upload's checkpoint is in the avatar ledger as PENDING (set by note_checkpoint_in_ledger(true), cleared once it is confirmed, dropped or left pending)
   bool ship_wait_ = false;
