@@ -39,16 +39,18 @@ public sealed partial class SaveService
         }
 
         // A new begin for the same part of the same checkpoint (a retry after a reconnect) replaces the old upload.
-        var earlier = new List<Task>();
         foreach (var old in _uploads.Values.Where(u => u.Checkpoint == checkpointId && u.Kind == kind).ToArray())
         {
             old.Abort();
-            earlier.Add(old.Finished);
             _uploads.Remove(old.Id);
             _transfers.TryRemove(old.Id, out _);
         }
 
+        // Every worker of this part file that has not unwound yet must have closed the file before the new one opens it. They are tracked by part
+        // path, not through _uploads: when the authority's socket drops, AuthorityGone aborts the uploads and clears _uploads, but the aborted workers
+        // still hold the .part file (the usual sequence is disconnect, then the reconnect re-sends Begin, so _uploads is empty by then).
         string part = Files.PartPathOf(shaHex, kind);
+        var earlier = _partWorkers.TryGetValue(part, out var running) ? new List<Task>(running) : [];
         // No earlier worker: the file state is stable, decide the offset now. Otherwise the worker decides it once the old ones have ended (see UploadSession.ResolveOffset).
         (bool already, long resume) = earlier.Count == 0 ? ComputeOffset(shaHex, kind, size, part) : (false, 0L);
 
@@ -67,6 +69,12 @@ public sealed partial class SaveService
         _uploads[id] = upload;
         _transfers[id] = upload;
         _ = RunUploadAsync(upload);
+        if (!_partWorkers.TryGetValue(part, out var workers))
+        {
+            _partWorkers[part] = workers = [];
+        }
+
+        workers.Add(upload.Finished); // set synchronously by RunUploadAsync; removed in OnUploadFinished
         PublishStatus();
 
         if (earlier.Count == 0)
@@ -143,8 +151,9 @@ public sealed partial class SaveService
     private async Task RunUploadAsync(UploadSession upload)
     {
         var run = Task.Run(upload.RunAsync);
-        upload.Finished = run; // set before the first await: the next Begin reads it on the actor
+        upload.Finished = HoldWorkerForTest is { } hold ? HeldAsync(run, hold) : run; // set before the first await: the next Begin reads it on the actor
         var outcome = await run.ConfigureAwait(false);
+        await upload.Finished.ConfigureAwait(false);
         upload.Dispose();
         try
         {
@@ -160,9 +169,27 @@ public sealed partial class SaveService
         }
     }
 
+    /// <summary>Test seam: when set, a worker counts as unfinished (<see cref="UploadSession.Finished"/>) until this task completes.</summary>
+    internal Task? HoldWorkerForTest { get; set; }
+
+    private static async Task HeldAsync(Task<UploadOutcome> run, Task hold)
+    {
+        await run.ConfigureAwait(false);
+        await hold.ConfigureAwait(false);
+    }
+
     /// <summary>Actor thread: an upload ended (stored, rejected or broken).</summary>
     private void OnUploadFinished(UploadSession upload, UploadOutcome outcome)
     {
+        if (_partWorkers.TryGetValue(upload.PartPath, out var workers))
+        {
+            workers.Remove(upload.Finished);
+            if (workers.Count == 0)
+            {
+                _partWorkers.Remove(upload.PartPath);
+            }
+        }
+
         bool tracked = _uploads.TryGetValue(upload.Id, out var current) && ReferenceEquals(current, upload);
         _transfers.TryRemove(upload.Id, out _);
         if (tracked)
