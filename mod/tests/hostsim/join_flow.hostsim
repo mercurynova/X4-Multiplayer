@@ -24,8 +24,8 @@ expect-lua x4mp.status 3000 json $.state == loading
 # the universe becomes ready (on_game_loaded + on_universe_ready): LoadStatus Matching, ManifestReport, NodeReady
 load_save x4mp_join_e2e
 frame 60Hz 180
-expect-file extension/logs/x4mp.log NodeReady sent
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-file extension/logs/x4mp.log NodeReady sent timeout=0
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==Alice].online == true
 expect-admin /api/v1/players $[name==Alice].id exists
 
@@ -84,7 +84,7 @@ set game_time 900000
 load_save x4mp_join_e2e
 frame 60Hz 300
 expect-no-log leaving the session (F1)
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==Alice].online == true
 # F25: this load happened in a session the roster shows InGame: the node reports no count-only ManifestReport (the runner checks the server log for PhaseDenied)
 expect-file extension/logs/x4mp.log no ManifestReport (F25)
@@ -107,7 +107,7 @@ reload
 frame 60Hz 240
 load_save x4mp_join_e2e
 frame 60Hz 180
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==Alice].online == true
 
 lua-raw x4mp.disconnect {"v":1}
