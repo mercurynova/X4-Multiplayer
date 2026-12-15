@@ -1523,6 +1523,45 @@ TEST_CASE("avatars.director (F34): a read-back off by whole 64 km zone cells is 
   CHECK(d.stats().engine_moved >= 1);
 }
 
+// F34 review: the grid tolerance follows the guard tolerance (30 m + speed x 0.3 s), so a MOVING avatar read back whole cells off plus lag still counts as a cell offset
+TEST_CASE("avatars.director (F34): a moving avatar read back whole cells off plus tens of metres of lag is a cell offset, not an engine move", "[avatars][f34]") {
+  FakeEnv env;
+  AvatarDirector d(env);
+  Clock c;
+  d.on_roster(roster_with({{2, {"Bob", 1}}}));
+  const auto id = provision(d, env, c, 2, 1, "Bob");
+  const auto net = env.spawns_sent.at(0).at(0).net_id;
+  fly(d, env, c, net, 300.0, 3.0);
+  for (int i = 0; i < 30; ++i) {
+    env.objs[id].pose.x += 320'000.0 + 60.0;  // 5 cells and 60 m of lag
+    env.objs[id].pose.y += (i % 2) ? 64'000.0 : 0.0;
+    fly(d, env, c, net, 300.0, 0.02);
+  }
+  CHECK(d.stats().engine_moved == 0);
+  CHECK(d.stats().engine_cell_offset >= 1);
+}
+
+TEST_CASE("avatars.director (F34): a cell-offset log line does not mute the line of a real engine move within the log interval", "[avatars][f34]") {
+  FakeEnv env;
+  AvatarDirector d(env);
+  Clock c;
+  d.on_roster(roster_with({{2, {"Bob", 1}}}));
+  const auto id = provision(d, env, c, 2, 1, "Bob");
+  const auto net = env.spawns_sent.at(0).at(0).net_id;
+  fly(d, env, c, net, 300.0, 3.0);
+  for (int i = 0; i < 30 && d.stats().engine_cell_offset == 0; ++i) {
+    env.objs[id].pose.x += 320'000.0;
+    fly(d, env, c, net, 300.0, 0.02);
+  }
+  REQUIRE(d.stats().engine_cell_offset >= 1);
+  for (int i = 0; i < 30 && d.stats().engine_moved == 0; ++i) {
+    env.objs[id].pose.y += 5000.0;
+    fly(d, env, c, net, 300.0, 0.02);
+  }
+  REQUIRE(d.stats().engine_moved >= 1);
+  CHECK(std::any_of(env.logs.begin(), env.logs.end(), [](const std::string& l) { return l.find("avatars: engine guard:") != std::string::npos && l.find("the game moved it") != std::string::npos; }));
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // F28 review: a repeated PlayerShip (the server re-asks on a slow bind) must not wipe the motion state of an avatar that is already online.
 TEST_CASE("avatars.director (F28): a repeated PlayerShip of an online avatar refreshes the answer without wiping its motion", "[avatars][f28]") {
