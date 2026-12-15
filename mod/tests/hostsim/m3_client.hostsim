@@ -116,6 +116,11 @@ until 30000 expect-lua x4mp.chat 0 contains hello from ${host}
 expect-file extension/logs/x4mp.log chat: sent channel=all
 until 60000 expect-file ${sync}/auth.chat ok timeout=0
 
+# ---- a clean stretch of steady flight before the scripted disruptions below: the authority's exec freeze, checkpoint and reload that follow stop and bunch the bots'
+# stream by design (the server's game-time axis freezes with the authority), and sync-report.ps1 -DisruptionMarker stops judging the steady path error at the gate jump
+# (CI run 49582520596: with only 3 clean windows left the median window of 2 bots fell inside the disruption). 10 s = 2 more judged [sync] windows ----
+frame 60Hz 600
+
 # ---- a gate jump: the server and the authority's avatar of us follow into sector 2 ----
 ship place sector=100001 pos=0,0,-500
 ship path gate from=0,0,-500 to=0,0,0 speed=500 sector=100001 to_sector=100002 exit=0,0,50
