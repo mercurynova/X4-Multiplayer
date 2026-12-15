@@ -124,17 +124,13 @@ void AuthorityFlow::reserve_net_ids_above(std::uint32_t id) noexcept {
 
 // The server's string table index of (kind, value): one already known, else appended (StringTableAdd with one entry). 0 = could not.
 std::uint32_t AuthorityFlow::string_ref(std::uint8_t kind, const std::string& value) {
-  if (value.empty()) return 0;
-  for (const auto& k : known_strings_) {
-    if (k.kind == kind && k.value == value) return k.index;
-  }
+  if (const auto known = find_known_string(state_.known_strings, kind, value); known != 0) return known;
   if (!uploader_.connected()) return 0;
-  const std::uint32_t index = state_.string_count + 1;
-  const std::vector<x4mp::authority::StringDesc> add = {{index, kind, value}};
-  if (!send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(add))) return 0;
-  state_.string_count = index;
-  known_strings_.push_back({kind, value, index});
-  persist();
+  const std::uint32_t before = state_.string_count;
+  const std::uint32_t index = append_string(
+      state_.known_strings, state_.string_count, kind, value,
+      [this](const std::vector<x4mp::authority::StringDesc>& add) { return send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(add)); });
+  if (index != 0 && state_.string_count != before) persist();
   return index;
 }
 
@@ -153,8 +149,7 @@ void AuthorityFlow::on_welcome(host::HostContext& ctx, bool resumed) {
     step_ = Step::Idle;
     spawn_due_ = false;
     ship_wait_ = ship_pending_ = late_ship_ = false;
-    sent_macros_.clear();
-    known_strings_.clear();
+    state_.known_strings.clear();
     state_.spawned = false;
     state_.host_net_id = 0;
     state_.strings_sent = false;
@@ -194,11 +189,7 @@ bool AuthorityFlow::on_frame(host::HostContext& ctx, std::uint16_t type, std::sp
         if (floor > 1) reserve_net_ids_above(floor - 1);
       }
       // F33: the server keeps its string table across a re-host; indices up to next-1 are taken (possibly by other values than this plan's)
-      if (const std::uint32_t next = a->string_table_next(); next > 1 && next != 0xFFFFFFFFu) {
-        state_.string_floor = std::max(state_.string_floor, next - 1);
-        state_.string_count = std::max(state_.string_count, state_.string_floor);
-        persist();  // the DLL reloads between this message and the checkpoint (the save load): the floor must survive it
-      }
+      if (note_server_string_floor(state_, a->string_table_next())) persist();  // the DLL reloads between this message and the checkpoint
     }
     return true;
   }
@@ -354,16 +345,9 @@ void AuthorityFlow::request_save(host::HostContext& ctx) {
   spawn_strings_fresh_ = false;
   if (!state_.strings_sent) {
     if (!send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(plan_.strings))) return fail(ctx, "StringTableAdd not sent");
-    state_.strings_sent = true;
     // F33: after a re-host the server's table is the restored one, longer than this plan (AuthorityAssign.string_table_next): append above it
-    state_.string_count = strings_after_plan(plan_.strings.size(), state_.string_floor);
+    note_plan_strings_sent(state_, plan_.strings);
     spawn_strings_fresh_ = true;
-    sent_macros_.clear();
-    known_strings_.clear();
-    for (const auto& str : plan_.strings) {
-      known_strings_.push_back({str.kind, str.value, str.index});
-      if (str.kind == static_cast<std::uint8_t>(P::StringKind::Macro)) sent_macros_.emplace_back(str.value, str.index);
-    }
     persist();
   }
   nlohmann::json j;
@@ -668,8 +652,8 @@ void AuthorityFlow::maybe_spawn(host::HostContext& ctx) {
 // The ship macro as a string index the server knows: reuse one already sent, else append one (StringTableAdd with a single entry).
 std::uint32_t AuthorityFlow::late_ship_macro_ref(const std::string& macro) {
   const std::uint32_t before = state_.string_count;
-  const std::uint32_t index = append_macro_string(
-      sent_macros_, state_.string_count, macro, static_cast<std::uint8_t>(P::StringKind::Macro),
+  const std::uint32_t index = append_string(
+      state_.known_strings, state_.string_count, static_cast<std::uint8_t>(P::StringKind::Macro), macro,
       [this](const std::vector<x4mp::authority::StringDesc>& add) { return send_control(T(P::MsgType::StringTableAdd), x4mp::authority::encode_string_table_add(add)); });
   if (index != 0 && state_.string_count != before) persist();
   return index;
