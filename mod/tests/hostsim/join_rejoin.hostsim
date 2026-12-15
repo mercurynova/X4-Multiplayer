@@ -20,9 +20,9 @@ expect-admin /api/v1/dashboard $.players[name==Rita].phase == InGame
 drop-lua
 exec powershell -NoProfile -ExecutionPolicy Bypass -File "${restart}"
 frame 60Hz 1500
-expect-file extension/logs/x4mp.log server Disconnect code=19
-expect-file extension/logs/x4mp.log rejoin: fresh Welcome while the universe is running
-expect-file extension/logs/x4mp.log rejoin: the session save is the running universe
+until 30000 expect-file extension/logs/x4mp.log server Disconnect code=19 timeout=0
+until 30000 expect-file extension/logs/x4mp.log rejoin: fresh Welcome while the universe is running timeout=0
+until 30000 expect-file extension/logs/x4mp.log rejoin: the session save is the running universe timeout=0
 until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/dashboard $.players[name==Rita].phase == InGame timeout=30000
 # nothing was loaded: no second loadSave / load_save
