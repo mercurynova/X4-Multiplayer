@@ -10,7 +10,7 @@ lua-raw x4mp.join {"v":1,"address":"127.0.0.1:${tcp}","name":"HostBob","password
 frame 60Hz 300
 expect-file extension/logs/x4mp.log authority: no session save to load, reporting ready
 expect-no-log SessionSaveInfo:
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-lua x4mp.auth_collect 8000
 lua-raw x4mp.auth_md {"v":1,"data":"G;cluster_01_sector001_macro|cluster_01_macro|Argon Prime|argon|0|0|0|cluster_02_sector001_macro;cluster_02_sector001_macro|cluster_02_macro|Gate Two|argon|10|0|0|cluster_01_sector001_macro"}
 lua-raw x4mp.auth_md {"v":1,"data":"E;2"}

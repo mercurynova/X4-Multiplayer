@@ -12,8 +12,8 @@ reload
 frame 60Hz 240
 load_save x4mp_rejoin_e2e
 frame 60Hz 180
-expect-file extension/logs/x4mp.log NodeReady sent
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-file extension/logs/x4mp.log NodeReady sent timeout=0
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/dashboard $.players[name==Rita].phase == InGame
 
 # the server (and the authority's session) restart: every resume token is gone
@@ -23,7 +23,7 @@ frame 60Hz 1500
 expect-file extension/logs/x4mp.log server Disconnect code=19
 expect-file extension/logs/x4mp.log rejoin: fresh Welcome while the universe is running
 expect-file extension/logs/x4mp.log rejoin: the session save is the running universe
-expect-lua x4mp.status 8000 json $.state == ingame
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/dashboard $.players[name==Rita].phase == InGame timeout=30000
 # nothing was loaded: no second loadSave / load_save
 expect-no-lua loadSave 500

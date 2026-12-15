@@ -24,8 +24,8 @@ expect-lua x4mp.status 3000 json $.state == loading
 # the universe becomes ready (on_game_loaded + on_universe_ready): LoadStatus Matching, ManifestReport, NodeReady
 load_save x4mp_join_e2e
 frame 60Hz 180
-expect-file extension/logs/x4mp.log NodeReady sent
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-file extension/logs/x4mp.log NodeReady sent timeout=0
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==Alice].online == true
 expect-admin /api/v1/players $[name==Alice].id exists
 

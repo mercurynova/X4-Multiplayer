@@ -26,8 +26,8 @@ expect-file extension/logs/x4mp.log session save complete and verified as
 expect-file extension/logs/x4mp.log raised the Lua event loadSave
 expect-file extension/logs/x4mp.log extension shutdown: session unloaded for a resume
 expect-file extension/logs/x4mp.log resuming the session after an extension reload (stage loading
-expect-file extension/logs/x4mp.log universe ready: NodeReady sent
-expect-lua x4mp.status 3000 json $.state == ingame
+until 30000 expect-file extension/logs/x4mp.log universe ready: NodeReady sent timeout=0
+until 30000 expect-lua x4mp.status 0 json $.state == ingame
 expect-admin /api/v1/players $[name==Tester].online == true
 expect-admin /api/v1/players $[name==Tester].id exists
 

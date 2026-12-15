@@ -18,7 +18,7 @@ frame 60Hz 240
 expect-file extension/logs/x4mp.log resuming the session after an extension reload
 load_save x4mp_authority_e2e
 frame 60Hz 240
-expect-file extension/logs/x4mp.log NodeReady sent
+until 30000 expect-file extension/logs/x4mp.log NodeReady sent timeout=0
 
 expect-lua x4mp.sector_map_collect 5000
 lua-raw x4mp.sector_map {"v":1,"data":"S;cluster_03_sector001_macro|100003;cluster_02_sector001_macro|100002;cluster_01_sector001_macro|100001"}

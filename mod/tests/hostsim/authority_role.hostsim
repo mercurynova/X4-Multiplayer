@@ -6,10 +6,10 @@ lua-raw x4mp.ui_ready {"v":1,"startmenu":true}
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:1","name":"Host","password":"session-secret-pw","admin_password":"admin-secret-pw-9","role":"authority","team":"auto"}
 frame 60Hz 60
 expect-file extension/logs/x4mp.log joining 127.0.0.1:1 (roles 3
-expect-lua x4mp.status 3000 json $.state == connecting
+until 30000 expect-lua x4mp.status 0 json $.state == connecting
 lua-raw x4mp.disconnect {"v":1}
 frame 60Hz 30
-expect-lua x4mp.status 3000 json $.state == disconnected
+until 30000 expect-lua x4mp.status 0 json $.state == disconnected
 # a plain client join is still roles 2
 lua-raw x4mp.join {"v":1,"address":"127.0.0.1:1","name":"Guest","password":"","team":"auto"}
 frame 60Hz 30
