@@ -304,6 +304,8 @@ std::string AuthorityState::to_json() const {
   j["strings_sent"] = strings_sent;
   j["string_count"] = string_count;
   j["string_floor"] = string_floor;
+  auto& ks = j["known_strings"] = nlohmann::json::array();
+  for (const auto& k : known_strings) ks.push_back({{"k", k.kind}, {"v", k.value}, {"i", k.index}});
   j["checkpoints"] = checkpoints;
   j["loaded_sha"] = crypto::to_hex(std::span<const std::uint8_t>(loaded_sha));
   return j.dump();
@@ -321,6 +323,14 @@ AuthorityState AuthorityState::from_json(std::string_view text) {
   s.strings_sent = doc.value("strings_sent", false);
   s.string_count = doc.value("string_count", std::uint32_t{0});
   s.string_floor = doc.value("string_floor", std::uint32_t{0});
+  if (const auto it = doc.find("known_strings"); it != doc.end() && it->is_array()) {  // absent in an old stash
+    for (const auto& e : *it) {
+      if (!e.is_object() || !e.contains("k") || !e.contains("v") || !e.contains("i")) continue;
+      if (!e["k"].is_number_unsigned() || !e["v"].is_string() || !e["i"].is_number_unsigned()) continue;
+      KnownString k{static_cast<std::uint8_t>(e["k"].get<std::uint32_t>()), e["v"].get<std::string>(), e["i"].get<std::uint32_t>()};
+      if (k.index != 0 && !k.value.empty()) s.known_strings.push_back(std::move(k));
+    }
+  }
   s.checkpoints = doc.value("checkpoints", std::uint64_t{0});
   std::vector<std::uint8_t> sha;
   if (crypto::from_hex(doc.value("loaded_sha", std::string{}), sha) && sha.size() == 32) s.loaded_sha = std::move(sha);

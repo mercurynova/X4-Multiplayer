@@ -258,22 +258,71 @@ TEST_CASE("F1c: forget_loaded_sha leaves no loaded-save claim for the next fresh
   CHECK(AuthorityState::from_json(stash.get(kStashKey).value_or("")).next_net_id == 9);  // the rest of the authority state is kept
 }
 
-TEST_CASE("F33: the server's string floor outlives the reload and the plan never lowers it", "[authority]") {
-  // AuthorityAssign (string_table_next 19) is followed by the save load's DLL reload; the resumed flow restores its state from the stash
+namespace {
+std::vector<x4mp::authority::StringDesc> plan_strings(std::uint32_t n) {
+  std::vector<x4mp::authority::StringDesc> v;
+  for (std::uint32_t i = 1; i <= n; ++i) v.push_back({i, 0, "faction_" + std::to_string(i)});
+  return v;
+}
+}  // namespace
+
+TEST_CASE("F33: AuthorityAssign raises the floor, it survives the reload, and strings land above the server's table", "[authority]") {
   AuthorityState s;
-  s.string_floor = 18;
-  s.string_count = 18;
-  const auto restored = AuthorityState::from_json(s.to_json());
-  // the 17-string plan is sent, then the self-spawn macro is appended at string_count + 1: it must clear the server's 18 entries
-  const auto count = strings_after_plan(17, restored.string_floor);
-  CHECK(count == 18);
-  CHECK(count + 1 > restored.string_floor);
+  CHECK_FALSE(note_server_string_floor(s, 1));           // an empty server table: nothing to do
+  CHECK_FALSE(note_server_string_floor(s, 0xFFFFFFFFu));  // the "unset" marker
+  CHECK(note_server_string_floor(s, 19));                 // the server holds 1..18
+  CHECK(s.string_floor == 18);
+  CHECK(s.string_count == 18);
+  CHECK(note_server_string_floor(s, 5));                  // never lowers
+  CHECK(s.string_floor == 18);
+
+  // the save load reloads the DLL between AuthorityAssign and the checkpoint: the flow restarts from the stash
+  AuthorityState restored = AuthorityState::from_json(s.to_json());
+  CHECK(restored.string_floor == 18);
+
+  // the 17-string plan is sent, then the self-spawn macro is appended: it must clear the server's 18 entries
+  const auto plan = plan_strings(17);
+  note_plan_strings_sent(restored, plan);
+  CHECK(restored.strings_sent);
+  CHECK(restored.string_count == 18);
+  std::vector<x4mp::authority::StringDesc> last;
+  const auto send = [&](const std::vector<x4mp::authority::StringDesc>& add) {
+    last = add;
+    return true;
+  };
+  CHECK(append_string(restored.known_strings, restored.string_count, 1, "ship_arg_s_fighter_01_a_macro", send) == 19);
+  CHECK(last.at(0).index == 19);
+  CHECK(append_string(restored.known_strings, restored.string_count, 0, "x4mp_team_9", send) == 20);  // an avatar faction, same book
   CHECK(strings_after_plan(40, 18) == 40);
   CHECK(strings_after_plan(17, 0) == 17);
 }
 
-TEST_CASE("F33 follow-up: a failed ship macro StringTableAdd gives no reference (the self-spawn retries) and a later send succeeds", "[authority]") {
-  std::vector<std::pair<std::string, std::uint32_t>> sent;
+TEST_CASE("F33b: the known strings survive a DLL reload, so a known value is never sent again", "[authority]") {
+  AuthorityState s;
+  note_plan_strings_sent(s, plan_strings(3));
+  int sends = 0;
+  const auto send = [&](const std::vector<x4mp::authority::StringDesc>&) {
+    ++sends;
+    return true;
+  };
+  CHECK(append_string(s.known_strings, s.string_count, 1, "avatar_macro", send) == 4);
+  CHECK(sends == 1);
+  AuthorityState reloaded = AuthorityState::from_json(s.to_json());  // the save load's DLL reload
+  REQUIRE(reloaded.known_strings.size() == 4);
+  CHECK(append_string(reloaded.known_strings, reloaded.string_count, 1, "avatar_macro", send) == 4);  // ship macro / avatar share the lookup
+  CHECK(append_string(reloaded.known_strings, reloaded.string_count, 0, "faction_2", send) == 2);
+  CHECK(sends == 1);
+  CHECK(reloaded.string_count == 4);
+  // the same value of another kind is another string
+  CHECK(append_string(reloaded.known_strings, reloaded.string_count, 0, "avatar_macro", send) == 5);
+  CHECK(sends == 2);
+  // an old stash and garbage entries are tolerated
+  CHECK(AuthorityState::from_json(R"({"string_count":3})").known_strings.empty());
+  CHECK(AuthorityState::from_json(R"({"known_strings":[1,{"k":0,"v":"a","i":0},{"k":0,"v":"","i":2},{"k":0,"v":"b","i":2}]})").known_strings.size() == 1);
+}
+
+TEST_CASE("F33 follow-up: a failed StringTableAdd gives no reference (the self-spawn retries) and a later send succeeds", "[authority]") {
+  std::vector<KnownString> known;
   std::uint32_t count = 18;
   int attempts = 0;
   bool link_ok = false;
@@ -284,17 +333,19 @@ TEST_CASE("F33 follow-up: a failed ship macro StringTableAdd gives no reference 
     last = add;
     return true;
   };
-  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 0);  // send failed: 0 = "do not spawn yet"
+  const std::string macro = "ship_arg_s_fighter_01_a_macro";
+  CHECK(append_string(known, count, 1, macro, send) == 0);  // send failed: 0 = "do not spawn yet"
   CHECK(count == 18);
-  CHECK(sent.empty());
-  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 0);  // the next frame retries, still nothing recorded
+  CHECK(known.empty());
+  CHECK(append_string(known, count, 1, macro, send) == 0);  // the next frame retries, still nothing recorded
   CHECK(attempts == 2);
   link_ok = true;
-  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 19);
+  CHECK(append_string(known, count, 1, macro, send) == 19);
   CHECK(count == 19);
   REQUIRE(last.size() == 1);
   CHECK(last[0].index == 19);
-  CHECK(last[0].value == "ship_arg_s_fighter_01_a_macro");
-  CHECK(append_macro_string(sent, count, "ship_arg_s_fighter_01_a_macro", 1, send) == 19);  // known now: no second send
+  CHECK(last[0].value == macro);
+  CHECK(append_string(known, count, 1, macro, send) == 19);  // known now: no second send
   CHECK(attempts == 3);
+  CHECK(append_string(known, count, 1, "", send) == 0);  // an empty value is never a reference
 }

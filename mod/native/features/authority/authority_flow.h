@@ -153,13 +153,6 @@ class AuthorityFlow {
   int ask_backoff_frames_ = 0;  // the back-off after an "MD has no ship" answer while the game says the player sits
   bool late_ship_ = false;            // spawn_ship_ came from a retry (not from the checkpoint's own collection)
   bool spawn_strings_fresh_ = false;  // the plan's string table was sent with THIS checkpoint (its refs are the server's)
-  std::vector<std::pair<std::string, std::uint32_t>> sent_macros_;  // macro strings already in the server's table (memory only)
-  struct KnownString {
-    std::uint8_t kind = 0;
-    std::string value;
-    std::uint32_t index = 0;
-  };
-  std::vector<KnownString> known_strings_;  // every string (any kind) the server's table holds that this flow knows of (memory only)
   bool ghosts_cleaned_ = true;                        // M3-13: the pre-SaveGame hygiene check's verdict, sent as SaveUploadBegin.ghosts_cleaned
   std::vector<avatars::Record> manifest_avatars_;     // M3-11: the avatars as of SaveGame, for the manifest
   std::optional<ShipRec> spawn_ship_;
