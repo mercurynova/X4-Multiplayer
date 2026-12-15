@@ -88,6 +88,14 @@ public sealed partial class SaveService : ISessionModule, ISessionActorBound, ID
     private readonly ILogger _logger;
     private readonly Dictionary<CheckpointId, Checkpoint> _checkpoints = [];
     private readonly Dictionary<uint, UploadSession> _uploads = [];
+
+    /// <summary>
+    /// Upload workers that have not been reported finished yet, by part file path (actor thread). Unlike <see cref="_uploads"/> this survives
+    /// <see cref="AuthorityGone"/>: an aborted worker keeps the .part file open until it unwinds, so the next upload of the file has to wait for it.
+    /// </summary>
+    private readonly Dictionary<string, List<Task>> _partWorkers = [];
+
+    internal IReadOnlyList<UploadSession> UploadsForTest => [.. _uploads.Values];
     private readonly Dictionary<int, DownloadSession> _downloads = [];
     private readonly ConcurrentDictionary<uint, object> _transfers = new();
     private readonly Dictionary<int, CheckpointId> _loaded = [];
